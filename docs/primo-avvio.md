@@ -265,7 +265,7 @@ db.email_queue.find({ type: "manager_invite" }).sort({ created_at: -1 }).limit(1
 db.managers.find({}, { user_id: 1, association_id: 1, manager_token: 1 })
 ```
 
-> In produzione il mittente è `"<nome ASD>" <sistema@events.mindthecheck.com>`: il dominio deve essere verificato su Resend.
+> In produzione il mittente è `"<nome ASD>" <sistema@<dominio di produzione>>` (oggi scritto nel codice di `send-invite`): il dominio deve essere verificato su Resend. Dalla 1.2.0 andrà nella configurazione (intervento `public-base-url`).
 > I limiti di invio sono fissati nel codice, a 90 email al giorno e 2800 al mese (`server/utils/email-engine.ts`). Oltre questi limiti le email restano in coda per il giorno o il mese successivo.
 
 ---

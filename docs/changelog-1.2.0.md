@@ -137,6 +137,12 @@ Restituiscono solo i **nomi** dei campi e quanti documenti li hanno, non i valor
 - l'app riceve le connessioni direttamente: non serve altro;
 - c'è un proxy davanti (nginx, IIS, Apache, un bilanciatore): impostare `TRUST_PROXY_HOPS` con il numero di proxy (di solito `1`), altrimenti tutti i client condividono gli stessi limiti per IP e pochi errori bloccano tutti per 15 minuti. Il log avvisa con `[RATE-LIMIT] Richieste da un proxy locale`.
 
+**Produzione:** l'app è dietro nginx, che smista il traffico per sottodominio. Prima del rilascio:
+1. impostare `TRUST_PROXY_HOPS=1` nell'ambiente di mtc-events;
+2. controllare che il blocco `location` di nginx per mtc-events contenga `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;` (oppure `$remote_addr`). Se nginx non imposta l'header, con `TRUST_PROXY_HOPS=1` il server userebbe il valore scritto dal client, che si può falsificare.
+
+Nota sui cron: dietro nginx sulla stessa macchina ogni richiesta arriva dall'indirizzo locale, quindi il controllo «solo dalla stessa macchina» di `/api/cron/rolling` non distingue più le chiamate esterne. La protezione resta `CRON_SECRET`. Si può bloccare `/api/cron/` in nginx oppure rafforzare il controllo in un intervento successivo.
+
 **Verifica:**
 - `/<slug>/join` con 11 codici sbagliati di fila: l'undicesimo mostra «Troppi tentativi. Riprova tra 15 minuti.». Per ripartire: `db.rate_limits.deleteMany({})`.
 - Utente con `must_change_password: true`: da `/<slug>/join` → «Hai le credenziali di accesso?» → nuova password → si resta connessi.
