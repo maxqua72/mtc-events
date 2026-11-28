@@ -19,7 +19,7 @@ Il piano completo e le priorità sono in `analisi-mtc-events.md` (sezioni 7 e 8)
 | 7 | input-validation | `feat/1.2.0-input-validation` | ✅ in `release/1.2.0` |
 | 8 | public-base-url ed email | `feat/1.2.0-public-base-url` | ✅ in `release/1.2.0` |
 | 9 | uploads e header di sicurezza | `feat/1.2.0-uploads-headers` | ✅ in `release/1.2.0` |
-| 10 | member-session | — | da fare |
+| 10 | member-session | `feat/1.2.0-member-session` | 🔄 in revisione |
 | 11 | blind-index email | — | da fare |
 | 12 | session-registry | — | da fare |
 | 13 | rolling-fix | — | da fare |
@@ -240,3 +240,20 @@ db.email_queue.aggregate([{ $group: { _id: { type: "$type", status: "$status" },
 - Da `/<slug>/manager/resources` caricare un PNG e un PDF (ok) e un file di testo rinominato `.png` (rifiutato).
 - `curl -I http://localhost:3000/<slug>/events`: header `x-content-type-options`, `x-frame-options`, `content-security-policy-report-only`.
 - `curl -X POST -H "Origin: https://altro.example" http://localhost:3000/api/auth/login`: 403.
+
+## 10 — Sessione del socio (1.2.0)
+
+- Nuovo `server/utils/member-session.ts`: dopo l'attivazione (`POST /api/asd/{slug}/join`) la tessera entra in `session.secure.memberships[slug]`, che resta sul server. Dettagli in [accessi-e-autorizzazioni.md](accessi-e-autorizzazioni.md#sessione-del-socio-120).
+- `sync-status` e `sync-fcm-token` riconoscono il socio dalla sessione. Prima si fidavano dell'email mandata dal client: chiunque poteva leggere la tessera di un altro o registrare il proprio telefono sulle notifiche di un altro.
+- Notifica di prova del manager: il socio si sceglie per ID. Prima la ricerca per email su un campo cifrato non trovava mai nessuno.
+- **Bug «il socio perde la tessera»**, due cause: `sync-status` cercava il socio con l'email mascherata; inoltre il client, quando lo store arrivava già inizializzato dal rendering lato server, non leggeva il `localStorage` e lo sovrascriveva con il profilo «Visitatore» a ogni ricaricamento. Ora il `localStorage` viene letto sempre e, se manca la tessera, l'app la ricostruisce dalla sessione.
+- L'IP salvato con il consenso legale viene dalla connessione (`getClientIp`), non da `X-Forwarded-For`.
+
+**Utenti:** per i soci, dopo il codice la tessera resta anche riaprendo l'app; le notifiche funzionano. Admin e manager non vedono differenze. Le istruzioni agli utenti («Sei socio?», codice a 6 caratteri, QR solo su Android) restano valide.
+
+**Compatibilità con i dati di produzione:** ✅ nessun dato modificato. ⚠️ Una tessera attivata con la 1.1.x non ha la sessione sul server: dopo l'aggiornamento quel socio torna «Visitatore» e reinserisce il codice una volta. In produzione oggi non ci sono soci (solo admin e manager), quindi non c'è nessuna transizione da gestire; vale solo per un manager che si fosse attivato anche come socio.
+
+**Verifica:**
+- In `/<slug>/join` inserire il codice di un socio, accettare i documenti, ricaricare la pagina: la tessera resta (profilo «socio verificato»).
+- Disattivare la tessera dal DB o dal pannello e ricaricare: l'app torna «Visitatore».
+- `curl -H "x-user-email: <email di un socio>" http://localhost:3000/api/asd/<slug>/sync-status`: `{ "active": false }`.

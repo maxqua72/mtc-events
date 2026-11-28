@@ -24,7 +24,21 @@ Contenuto: `{ id, email, is_admin, managed_asds }`.
 
 > **Dalla 1.1.1 il server usa solo `id`.** `is_admin` e `managed_asds` nel cookie servono soltanto all'interfaccia (menu, redirect); i permessi veri vengono riletti dal DB a ogni richiesta.
 
-Il **socio** oggi non ha una sessione server: la sua identità sta nel `localStorage` del dispositivo (`user_data`). Cambierà con l'intervento `member-session`.
+### Sessione del socio (1.2.0)
+
+Il socio non ha credenziali: entra una volta con il codice a 6 caratteri, il link o il QR dell'email (`/<slug>/join` → `verify-token` → consenso → `POST /api/asd/{slug}/join`). Al termine il server aggiunge alla sessione la sua tessera:
+
+```
+session.secure.memberships = { "<slug>": "<_id della tessera>" }
+```
+
+- **`secure`** resta sul server: `GET /api/_auth/session` non la restituisce, e la tessera non rende il socio «loggato» come admin o manager (nessun accesso alle API di gestione).
+- Si **somma** a quello che c'è già in sessione: un manager che è anche socio tiene entrambi; un socio di più ASD ha una voce per ASD.
+- Durata: quella del cookie `nuxt-session` (365 giorni). Su Android la PWA installata condivide il cookie con Chrome (vale anche il QR aperto prima dell'installazione); su iPhone la PWA ha cookie separati da Safari, quindi il codice va inserito nell'app installata (come già indicato nelle istruzioni agli utenti).
+- **Revoca:** il server rilegge la tessera a ogni chiamata (`getSessionMembership`): se il manager la disattiva o la cancella, il socio perde subito l'accesso e l'app lo riporta a visitatore.
+- Il logout (pulsante del layout manager) cancella tutta la sessione, tessera compresa.
+
+Sul dispositivo il profilo del socio (nome, scadenza, email mascherata) resta anche nel `localStorage` (`user_data`) per l'interfaccia. A ogni apertura l'app chiede al server lo stato della tessera (`sync-status`): se la sessione la contiene ricostruisce il profilo anche se il dispositivo lo ha perso; se non la contiene (ad esempio una tessera attivata con la 1.1.x) il socio torna visitatore e reinserisce il codice una volta.
 
 **Logout** (1.2.0): `userStore.logout()` chiama `DELETE /api/_auth/session`, che cancella il cookie, e svuota il `localStorage`. Il pulsante di uscita del layout manager riporta a `/<slug>/join`.
 
@@ -54,6 +68,8 @@ Dettagli:
 | `GET /api/asd/{slug}` | Solo i campi pubblici dell'ASD (1.2.0). ASD inesistente: 404. |
 | `GET /api/asd/{slug}/events` | Solo eventi pubblicati non ancora finiti, con i soli campi pubblici (1.2.0). |
 | `GET /api/events/{id}` | Evento pubblicato: a tutti. Bozza: solo a manager dell'ASD e admin, agli altri 404. ID non valido: 400. Sempre con i soli campi pubblici (1.2.0), anche per i manager, che per modificare usano `/api/manager/{slug}/events/{id}`. |
+| `GET /api/asd/{slug}/sync-status` | Stato della tessera del socio **in sessione** (1.2.0); senza sessione `{ active: false }`. L'header `x-user-email` della 1.1.x è ignorato. |
+| `POST /api/asd/{slug}/sync-fcm-token` | Body `{ token }`. Il token push va sulla tessera del socio in sessione, altrimenti sull'utente admin/manager in sessione; senza sessione 401 (1.2.0). Prima bastava indicare l'email di un altro per ricevere le sue notifiche. |
 | `GET /api/asd/{slug}/search` | Bozze e soci solo per manager dell'ASD e admin; i soci senza token. Eventi con i soli campi pubblici (1.2.0). Testo cercato con escaping. ASD inesistente: 404. |
 | `GET /api/auth/permissions` | Solo per l'utente in sessione (401 altrimenti); `?email=` ignorato. |
 | `GET /api/admin/users/search` | Solo admin; restituisce id, email, nome, cognome. |
@@ -156,8 +172,7 @@ La CSP ammette: risorse dello stesso sito, script e stili inline (necessari a Nu
 
 Da risolvere negli interventi successivi della 1.2.0 (vedi [changelog-1.2.0.md](changelog-1.2.0.md)):
 
-- `POST /api/asd/{slug}/join` registra nell'accettazione dei documenti legali l'IP letto da `X-Forwarded-For`, che il client può falsificare (dato informativo, non un controllo di accesso);
-- le API dei soci (`sync-status`, `sync-fcm-token`) e `send-test-push` lavorano per email e non per sessione, e non hanno ancora la validazione (intervento `member-session`).
+- le sessioni (admin, manager e soci) non si possono revocare dal server, se non cambiando i permessi o disattivando la tessera: un registro delle sessioni arriva con l'intervento `session-registry`.
 
 ## Protezione lato client
 
