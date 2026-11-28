@@ -21,7 +21,7 @@ Il piano completo e le priorità sono in `analisi-mtc-events.md` (sezioni 7 e 8)
 | 8 | public-base-url ed email | `feat/1.2.0-public-base-url` | ✅ in `release/1.2.0` |
 | 9 | uploads e header di sicurezza | `feat/1.2.0-uploads-headers` | ✅ in `release/1.2.0` |
 | 10 | member-session | `feat/1.2.0-member-session` | ✅ in `release/1.2.0` |
-| 11 | blind-index email | — | da fare |
+| 11 | blind-index email | `feat/1.2.0-blind-index` | 🔄 in revisione |
 | 12 | session-registry | — | da fare |
 | 13 | rolling-fix | — | da fare |
 | 14 | email-queue | — | da fare |
@@ -267,3 +267,31 @@ db.email_queue.aggregate([{ $group: { _id: { type: "$type", status: "$status" },
 **Utenti:** solo l'admin vede le nuove voci. **Compatibilità con i dati di produzione:** ✅ nessun impatto.
 
 **Verifica:** entrare come admin, aprire `/admin` e cliccare «Documenti legali» dalla barra laterale e dal pulsante.
+
+## 11 — Blind index dell'email dei soci (1.2.0)
+
+- Nuovo `server/utils/blind-index.ts`: `email_hash` = HMAC-SHA256 dell'email normalizzata, con `BLIND_INDEX_KEY` o una chiave derivata da `ENCRYPTION_KEY`. Dettagli in [accessi-e-autorizzazioni.md](accessi-e-autorizzazioni.md#email-dei-soci-cifratura-e-blind-index-120).
+- Tre ricerche cercavano l'email **cifrata** (IV casuale) e quindi non trovavano mai nulla; ora usano l'impronta:
+  - **nuovo socio:** il controllo dei doppioni non funzionava (potevano nascere due tessere per la stessa email); ora 409. Prima, nelle intenzioni, una nuova tessera con un'email esistente doveva aggiornare quella vecchia: ora va modificata quella esistente, senza sovrascritture silenziose;
+  - **`verify-token` del manager:** la sua tessera da socio non veniva mai trovata (`id_membership` sempre vuoto); ora viene trovata e messa anche in sessione;
+  - **ricerca soci:** per email intera (prima cercava una regex sull'email e sul cognome cifrati).
+- Nuova migrazione `scripts/migrations/001-email-blind-index.mjs`, provata in locale: prova senza scritture, `--apply`, rilancio idempotente, doppioni segnalati e indice bloccato finché ci sono.
+
+**Utenti:** il manager che inserisce due volte la stessa email riceve un messaggio invece di creare un doppione.
+
+**Compatibilità con i dati di produzione:** ✅ la migrazione aggiunge solo il campo `email_hash`, non modifica né cancella altro. In produzione oggi le tessere sono poche o nessuna. ⚠️ Da fare **subito dopo** il deploy della 1.2.0 (le tessere senza `email_hash` sfuggono al controllo dei doppioni):
+
+```powershell
+mongodump --uri "<MONGODB_URI di produzione>" --db mtcevents --out backup-prima-della-001
+```
+```powershell
+node --env-file=<file .env di produzione> scripts/migrations/001-email-blind-index.mjs
+```
+Se il riepilogo è corretto (nessuna email non decifrabile; eventuali doppioni da sistemare a mano dal pannello):
+```powershell
+node --env-file=<file .env di produzione> scripts/migrations/001-email-blind-index.mjs --apply --create-index
+```
+
+Lo script richiede la cartella `node_modules` del progetto (pacchetto `mongodb`): si lancia dal PC di sviluppo verso il DB di produzione, oppure da una copia del progetto sul server. Usa le stesse `ENCRYPTION_KEY` (ed eventuale `BLIND_INDEX_KEY`) dell'app di produzione, altrimenti le impronte non corrispondono.
+
+**Verifica:** creare un socio con un'email già presente nell'ASD (anche in maiuscolo): 409. Cercare un socio per email intera dalla barra di ricerca (come manager): viene trovato.
