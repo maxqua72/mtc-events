@@ -411,7 +411,7 @@ const confirmActivation = async () => {
 
     } catch (e) {
         status.value = 'legal'
-        errorMessage.value = "Errore durante l'attivazione. Riprova."
+        errorMessage.value = e?.statusCode === 429 ? e.statusMessage : "Errore durante l'attivazione. Riprova."
     }
 }
 
@@ -445,7 +445,7 @@ const handleAdminLogin = async () => {
         setTimeout(() => skipToEvents(), 1500)
     } catch (e) {
         status.value = 'input'
-        errorMessage.value = 'Credenziali non valide.'
+        errorMessage.value = e?.statusCode === 429 ? e.statusMessage : 'Credenziali non valide.'
     }
 }
 
