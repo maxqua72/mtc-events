@@ -1,17 +1,11 @@
-// server/utils/shorty-token.ts
-import { randomBytes } from 'node:crypto'
+// server/utils/manager-token.ts
+import { randomString } from './token-alphabet'
 
 /**
- * Genera un token alfanumerico da 6 caratteri con separatore (es: A1B-34C)
+ * Genera il codice manager: 9 caratteri dell'alfabeto leggibile (32^9 ≈ 3,5 × 10^13 combinazioni),
+ * con generatore crittografico. Mostrato come ABC-DEF-GHJ.
  */
-export const generateManagerToken = () => {
-  const chars = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ' // Alfabeto leggibile senza 0, 1, I, O
-  let result = ''
-  for (let i = 0; i < 9; i++) {
-    result += chars.charAt(Math.floor(Math.random() * chars.length))
-  }
-  return result
-}
+export const generateManagerToken = () => randomString(9)
 
 export const showManagerToken = (token: string) => {
   if (!token) return ''

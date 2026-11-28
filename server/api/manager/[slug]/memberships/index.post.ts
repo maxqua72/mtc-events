@@ -1,6 +1,6 @@
 // server/api/manager/[slug]/memberships.post.ts
 import { ObjectId } from 'mongodb'
-import { randomUUID, randomBytes } from 'node:crypto'
+import { randomUUID, randomBytes, randomInt } from 'node:crypto'
 
 
 export default defineEventHandler(async (event) => {
@@ -25,7 +25,7 @@ export default defineEventHandler(async (event) => {
     ? { _id: new ObjectId(body._id) } 
     : { email: encryptedEmail, association_id: asd._id };
 
-  const finalMemberCode = body.member_code || `TESS-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`;
+  const finalMemberCode = body.member_code || `TESS-${new Date().getFullYear()}-${randomInt(1000, 10000)}`;
 
   // Dati che vengono sempre aggiornati (o impostati)
   const updateData = {
