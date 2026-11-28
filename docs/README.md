@@ -17,6 +17,7 @@ Questa cartella è versionata (tranne l'analisi) e viene aggiornata a ogni inter
 |---|---|
 | `npm run dev` | Server di sviluppo su `http://localhost:3000`. |
 | `npm test` | Test automatici (non richiede MongoDB). |
+| `node scripts/audit/check-uploads.mjs` | Controllo in sola lettura dei file caricati (tipi non ammessi, tipo dichiarato diverso dal contenuto, file troppo grandi). Usa `MONGODB_URI`. |
 | `npm run build` | Build di produzione in `.output/`; il `postbuild` crea `build.zip` (solo Windows, PowerShell). |
 
 ## Branch

@@ -18,7 +18,7 @@ Il piano completo e le priorità sono in `analisi-mtc-events.md` (sezioni 7 e 8)
 | 6 | log-hygiene | `feat/1.2.0-log-hygiene` | ✅ in `release/1.2.0` |
 | 7 | input-validation | `feat/1.2.0-input-validation` | ✅ in `release/1.2.0` |
 | 8 | public-base-url ed email | `feat/1.2.0-public-base-url` | ✅ in `release/1.2.0` |
-| 9 | uploads e header di sicurezza | — | da fare |
+| 9 | uploads e header di sicurezza | `feat/1.2.0-uploads-headers` | 🔄 in revisione |
 | 10 | member-session | — | da fare |
 | 11 | blind-index email | — | da fare |
 | 12 | session-registry | — | da fare |
@@ -219,3 +219,24 @@ db.email_queue.aggregate([{ $group: { _id: { type: "$type", status: "$status" },
 **Verifica:**
 - In sviluppo, con `RESEND_TEST_RECIPIENT`: inviare l'invito a un manager e a un socio; i link nell'email puntano a `PUBLIC_BASE_URL` (o a `http://localhost:3000`).
 - Avviare la build di produzione senza `PUBLIC_BASE_URL`: nel log compare `[CONFIG] PUBLIC_BASE_URL mancante`, e l'invio di un invito risponde 503.
+
+## 9 — File caricati e header di sicurezza (1.2.0)
+
+- **Caricamento:** solo PNG, JPG, WEBP, PDF e SVG senza script, riconosciuti dal contenuto; limite `UPLOAD_MAX_MB` (default 10 MB) controllato prima di leggere il file; nome ripulito. Prima si salvava qualunque file con il tipo dichiarato dal browser: un HTML caricato come immagine veniva poi servito come pagina dal dominio dell'app.
+- **SVG:** il piano prevedeva di escluderli, ma il logo dell'ASD locale è un SVG (e i loghi spesso lo sono): escluderli avrebbe nascosto i loghi esistenti. Sono ammessi senza parti attive e serviti con una CSP `sandbox`, che blocca gli script anche aprendo il file direttamente.
+- **File serviti:** `nosniff`, tipo solo dalla whitelist, immagini con CSP sandbox, tipi non ammessi solo in download. ID non valido: 400.
+- **Header di sicurezza** su tutte le risposte, **HSTS** in produzione, **CSP in sola segnalazione**. **Controllo `Origin`** sulle scritture alle API (403 da un altro sito).
+- Nuovo script in sola lettura `scripts/audit/check-uploads.mjs` per i file già caricati. Dettagli in [accessi-e-autorizzazioni.md](accessi-e-autorizzazioni.md#file-caricati-e-header-di-sicurezza-120).
+
+**Utenti:** nessun cambiamento visibile (verificato dal vivo: logo SVG, pagine pubbliche, gestione, join; nessuna violazione CSP in console). Un file di tipo non ammesso ora viene rifiutato con un messaggio.
+
+**Compatibilità con i dati di produzione:** ✅ nessun dato modificato; i file già caricati restano e vengono serviti in modo sicuro. ⚠️ Prima del rilascio:
+- lanciare `node scripts/audit/check-uploads.mjs` con la `MONGODB_URI` di produzione (sola lettura): elenca i file fuori whitelist, che da ora si scaricano invece di aprirsi nella pagina (ad esempio un logo GIF o un SVG con script non si vedrebbe più). Se ce ne sono, vanno ricaricati in un formato ammesso;
+- con nginx davanti, `client_max_body_size` deve essere almeno pari a `UPLOAD_MAX_MB` (default nginx: 1 MB, quindi oggi file oltre 1 MB vengono già rifiutati da nginx);
+- **HSTS:** dopo il primo accesso in HTTPS il browser userà solo HTTPS su questo sottodominio per 180 giorni (non sugli altri sottodomini). In produzione il sito è già in HTTPS, quindi non cambia nulla per gli utenti;
+- **CSP:** dopo il rilascio, controllare la console del browser su pagine pubbliche, gestione, PWA installata e notifiche; se resta pulita, attivarla davvero in un rilascio successivo.
+
+**Verifica:**
+- Da `/<slug>/manager/resources` caricare un PNG e un PDF (ok) e un file di testo rinominato `.png` (rifiutato).
+- `curl -I http://localhost:3000/<slug>/events`: header `x-content-type-options`, `x-frame-options`, `content-security-policy-report-only`.
+- `curl -X POST -H "Origin: https://altro.example" http://localhost:3000/api/auth/login`: 403.

@@ -124,13 +124,40 @@ File: `server/utils/validation.ts` (schemi zod e helper) e `server/utils/event-f
 
 Per aggiungere un campo a un form: aggiungerlo allo schema in `validation.ts` (e, se va mostrato ai visitatori, alla whitelist pubblica), altrimenti il server lo scarta senza errori.
 
+### File caricati e header di sicurezza (1.2.0)
+
+**Caricamento** (`POST /api/manager/{slug}/resources`, usato da logo e icone dell'ASD, immagini degli eventi, archivio risorse). File: `server/utils/upload.ts`.
+
+| Regola | Dettaglio |
+|---|---|
+| Tipi ammessi | PNG, JPG, WEBP, PDF e SVG, riconosciuti dal **contenuto** (primi byte), non dall'estensione né dal tipo dichiarato dal browser. Altrimenti **415**. |
+| SVG | Ammesso solo senza `<script>`, handler di eventi (`onload=`…), link `javascript:`, `<foreignObject>`, `<iframe>`, `<embed>`, `<object>`; massimo 512 KB. |
+| Dimensione | `UPLOAD_MAX_MB` (default 10). Oltre: **413**, rifiutato prima di leggere il file in memoria. |
+| Nome | Ripulito (niente percorsi) e con l'estensione del tipo reale. |
+
+**File serviti** (`GET /api/assets/{id}`): `X-Content-Type-Options: nosniff`; tipi ammessi `inline`, immagini (SVG compreso) con `Content-Security-Policy: … sandbox`, che impedisce qualunque script anche aprendo il file direttamente; tipi non ammessi (file storici) solo in download come `application/octet-stream`. I PDF non hanno la sandbox perché Chrome non li mostrerebbe. Limite noto: un file è leggibile da chiunque ne conosca l'ID (gli ID sono difficili da indovinare, non segreti).
+
+**Header su tutte le risposte** (`server/middleware/00.security.ts`, `server/utils/security-headers.ts`):
+
+| Header | Valore |
+|---|---|
+| `X-Content-Type-Options` | `nosniff` |
+| `X-Frame-Options` | `SAMEORIGIN` (l'app non può essere incorporata in siti altrui) |
+| `Referrer-Policy` | `strict-origin-when-cross-origin` |
+| `Permissions-Policy` | fotocamera, microfono, posizione, pagamenti, USB disattivati |
+| `Strict-Transport-Security` | solo in produzione: `max-age=15552000` (180 giorni), solo per questo sottodominio |
+| `Content-Security-Policy-Report-Only` | CSP **in sola segnalazione**: il browser non blocca nulla ma scrive in console le violazioni |
+
+La CSP ammette: risorse dello stesso sito, script e stili inline (necessari a Nuxt), immagini anche esterne `https:`, connessioni a `*.googleapis.com` (Firebase), iframe di `docs.google.com` (anteprima PDF esterni). Quando in produzione la console resta pulita su pagine pubbliche, gestione, PWA e notifiche, si può rinominare l'header in `Content-Security-Policy` (un cambio in `security-headers.ts`).
+
+**Controllo dell'origine (CSRF):** una richiesta `POST`/`PUT`/`PATCH`/`DELETE` su `/api/**` con un header `Origin` di un altro sito (o `null`) riceve **403** «Origine della richiesta non ammessa». Ammessi l'host della richiesta e quello di `PUBLIC_BASE_URL`. Senza `Origin` (cron, curl) la richiesta passa: i browser lo mandano sempre tra siti diversi. Si aggiunge al cookie `SameSite=Lax`.
+
 ### Cosa NON è ancora protetto
 
 Da risolvere negli interventi successivi della 1.2.0 (vedi [changelog-1.2.0.md](changelog-1.2.0.md)):
 
 - `POST /api/asd/{slug}/join` registra nell'accettazione dei documenti legali l'IP letto da `X-Forwarded-For`, che il client può falsificare (dato informativo, non un controllo di accesso);
-- le API dei soci (`sync-status`, `sync-fcm-token`) e `send-test-push` lavorano per email e non per sessione, e non hanno ancora la validazione (intervento `member-session`);
-- caricamento dei file: tipi e dimensioni non controllati (intervento `uploads`).
+- le API dei soci (`sync-status`, `sync-fcm-token`) e `send-test-push` lavorano per email e non per sessione, e non hanno ancora la validazione (intervento `member-session`).
 
 ## Protezione lato client
 
