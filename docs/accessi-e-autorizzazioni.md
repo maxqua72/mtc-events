@@ -14,11 +14,34 @@ Stato: branch `release/1.2.0`. Le differenze con la produzione (`main`, 1.1.1) s
 
 ## La sessione
 
-È il cookie sigillato `nuxt-session` di nuxt-auth-utils: durata 365 giorni, rinnovato a ogni richiesta (`rolling`).
+È il cookie sigillato `nuxt-session` di nuxt-auth-utils. **Non scade finché si usa l'app** (1.2.0): dura 400 giorni (il massimo ammesso dai browser) e la scadenza riparte da zero a ogni uso, perché il server lo rinnova al massimo una volta al giorno. Chi apre l'app almeno una volta l'anno non deve mai reinserire codice o password. Fino alla 1.1.x il cookie scadeva 365 giorni dopo il login anche usando l'app: l'opzione `rolling` in `nuxt.config.ts` non esiste in nuxt-auth-utils.
+
 Viene creato da:
 
 - `POST /api/auth/login` (admin o utente con credenziali);
-- `GET /api/asd/{slug}/verify-token` con codice a 9 caratteri (manager).
+- `GET /api/asd/{slug}/verify-token` con codice a 9 caratteri (manager);
+- `POST /api/asd/{slug}/join` (socio, vedi sotto).
+
+### Registro delle sessioni (1.2.0)
+
+File: `server/utils/session-registry.ts`, `server/middleware/01.session.ts`, `server/plugins/session-revoke-on-logout.ts`.
+
+Ogni sessione con un'identità (admin, manager o socio) ha una voce nella collezione `sessions`, con chiave l'ID che h3 assegna alla sessione (`session.id`, nel cookie sigillato). A ogni richiesta di pagine o API (non i file statici), se c'è il cookie:
+
+1. la sessione viene **registrata** se manca (anche quelle aperte prima della 1.2.0: nessuno viene disconnesso dal passaggio);
+2. se è **revocata**, viene cancellata e la richiesta prosegue da visitatore (401 sulle API di gestione; il socio torna «Visitatore»);
+3. una volta al giorno il cookie viene **rinnovato** e la voce aggiorna `last_seen_at` ed `expires_at` (TTL: la voce sparisce 400 giorni dopo l'ultimo uso, come il cookie).
+
+I visitatori non hanno cookie di sessione e non toccano il registro. Lo stato di revoca è tenuto in cache per 30 secondi per processo.
+
+| Revoca | Effetto |
+|---|---|
+| Logout (`DELETE /api/_auth/session`) | La sessione è revocata: una copia del vecchio cookie non vale più. |
+| Cambio password (`PATCH /api/auth/update-password`) | Revocate tutte le **altre** sessioni dell'utente; quella in uso resta. |
+| Admin → manager → «Disconnetti da tutti i dispositivi» (`POST /api/admin/associations/{id}/managers/revoke-sessions`) | Revocate tutte le sessioni del manager (telefono perso). Rientra con il codice; il codice resta valido (per cambiarlo c'è «Rigenera»). |
+| Manager disattiva o cancella una tessera | Il socio perde subito l'accesso (la tessera è riletta a ogni chiamata). |
+
+Se il registro non risponde (errore del DB), la richiesta prosegue come prima: un guasto del registro non disconnette nessuno.
 
 Contenuto: `{ id, email, is_admin, managed_asds }`.
 
@@ -34,7 +57,7 @@ session.secure.memberships = { "<slug>": "<_id della tessera>" }
 
 - **`secure`** resta sul server: `GET /api/_auth/session` non la restituisce, e la tessera non rende il socio «loggato» come admin o manager (nessun accesso alle API di gestione).
 - Si **somma** a quello che c'è già in sessione: un manager che è anche socio tiene entrambi; un socio di più ASD ha una voce per ASD.
-- Durata: quella del cookie `nuxt-session` (365 giorni). Su Android la PWA installata condivide il cookie con Chrome (vale anche il QR aperto prima dell'installazione); su iPhone la PWA ha cookie separati da Safari, quindi il codice va inserito nell'app installata (come già indicato nelle istruzioni agli utenti).
+- Durata: nessuna scadenza finché si usa l'app (cookie di 400 giorni rinnovato a ogni uso; vedi il registro delle sessioni). Su Android la PWA installata condivide il cookie con Chrome (vale anche il QR aperto prima dell'installazione); su iPhone la PWA ha cookie separati da Safari, quindi il codice va inserito nell'app installata (come già indicato nelle istruzioni agli utenti).
 - **Revoca:** il server rilegge la tessera a ogni chiamata (`getSessionMembership`): se il manager la disattiva o la cancella, il socio perde subito l'accesso e l'app lo riporta a visitatore.
 - Il logout (pulsante del layout manager) cancella tutta la sessione, tessera compresa.
 
@@ -187,7 +210,7 @@ email_hash = HMAC-SHA256(chiave, email in minuscolo e senza spazi esterni)   // 
 
 Da risolvere negli interventi successivi della 1.2.0 (vedi [changelog-1.2.0.md](changelog-1.2.0.md)):
 
-- le sessioni (admin, manager e soci) non si possono revocare dal server, se non cambiando i permessi o disattivando la tessera: un registro delle sessioni arriva con l'intervento `session-registry`.
+- nessun punto aperto noto in questa sezione: vedi il [changelog](changelog-1.2.0.md) per gli interventi che restano.
 
 ## Protezione lato client
 
@@ -213,7 +236,7 @@ Altri errori e le API pubbliche (`/api/auth/login`, `verify-token`...) non vengo
 Limiti noti:
 
 - le chiamate fatte durante il rendering lato server (primo caricamento della pagina) non passano dal plugin: la pagina mostra il proprio errore;
-- dopo un 403 il cookie dice ancora «admin»/«manager», quindi il menu e il pulsante «Riprendi navigazione» possono riportare alla stessa area, che risponderà di nuovo 403. Si risolve con il registro delle sessioni (`session-registry`).
+- dopo un 403 il cookie dice ancora «admin»/«manager», quindi il menu e il pulsante «Riprendi navigazione» possono riportare alla stessa area, che risponderà di nuovo 403. Per chiudere del tutto l'accesso di un manager: «Disconnetti da tutti i dispositivi».
 
 ## Pagine
 
