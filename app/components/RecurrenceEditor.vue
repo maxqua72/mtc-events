@@ -98,7 +98,7 @@ const previewCount = computed(() => {
     if (end < start) return 0
 
     let count = 0
-    let current = new Date(start)
+    const current = new Date(start)
 
     // Iteriamo giorno per giorno fino alla data target
     while (current <= end) {
@@ -129,7 +129,7 @@ const previewCount = computed(() => {
     if (end < start) return 0
 
     let count = 0
-    let current = new Date(start)
+    const current = new Date(start)
 
     while (current <= end) {
         let dayOfWeek = current.getDay()

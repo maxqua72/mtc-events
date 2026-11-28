@@ -38,7 +38,7 @@ const fail = (msg) => { print(`ERRORE: ${msg}`); quit(1) }
 const fileEnv = {}
 if (process.env.MIGRATION_ENV_FILE) {
   let text
-  try { text = fs.readFileSync(process.env.MIGRATION_ENV_FILE, 'utf8') } catch (e) { fail(`file .env non leggibile: ${process.env.MIGRATION_ENV_FILE}`) }
+  try { text = fs.readFileSync(process.env.MIGRATION_ENV_FILE, 'utf8') } catch { fail(`file .env non leggibile: ${process.env.MIGRATION_ENV_FILE}`) }
   for (const line of text.split(/\r?\n/)) {
     const m = line.match(/^\s*(?:export\s+)?([A-Z0-9_]+)\s*=\s*(.*)\s*$/)
     if (!m) continue
@@ -78,7 +78,7 @@ const byKey = {}
 
 for (const m of members) {
   let email
-  try { email = decrypt(m.email) } catch (e) { unreadable.push(`${m._id} (tessera ${m.member_code ?? '-'})`); continue }
+  try { email = decrypt(m.email) } catch { unreadable.push(`${m._id} (tessera ${m.member_code ?? '-'})`); continue }
   if (!email || !String(email).includes('@')) { noEmail.push(`${m._id} (tessera ${m.member_code ?? '-'})`); continue }
   const hash = blindIndex(email)
   if (m.email_hash !== hash) toUpdate.push({ _id: m._id, hash })
