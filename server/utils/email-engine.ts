@@ -1,5 +1,7 @@
 import { Resend } from 'resend'
-const resend = new Resend(process.env.RESEND_API_KEY)
+// Client creato al primo invio: senza RESEND_API_KEY l'app parte comunque (l'invio fallisce e l'email risulta 'failed')
+let resend: Resend | null = null
+const getResend = () => (resend ??= new Resend(process.env.RESEND_API_KEY))
 
 export const getEmailStats = async (db: any) => {
   const now = new Date();
@@ -22,12 +24,26 @@ export const getEmailStats = async (db: any) => {
     })
   ]);
 
-  return { 
-    dailySent, 
-    dailyLimit: 90,     // Resend Free è 100, stiamo cauti
-    monthlySent, 
-    monthlyLimit: 2800  // Resend Free è 3.000, stiamo cauti
+  // Quote da configurazione (EMAIL_DAILY_LIMIT, EMAIL_MONTHLY_LIMIT), default 90 e 2800
+  const quota = emailQuota();
+  return {
+    dailySent,
+    dailyLimit: quota.daily,
+    monthlySent,
+    monthlyLimit: quota.monthly
   };
+}
+
+/** Quando inviare un'email se la quota è piena: domani alle 9, o il 1° del mese prossimo alle 9 */
+export const nextSendTime = (isDailyFull: boolean, isMonthlyFull: boolean, now = new Date()) => {
+  if (isMonthlyFull) return new Date(now.getFullYear(), now.getMonth() + 1, 1, 9, 0, 0)
+  if (isDailyFull) {
+    const d = new Date(now)
+    d.setDate(d.getDate() + 1)
+    d.setHours(9, 0, 0, 0)
+    return d
+  }
+  return now
 }
 
 export const processEmailQueue = async (db: any, maxPriority = 2) => {
@@ -64,7 +80,7 @@ export const processEmailQueue = async (db: any, maxPriority = 2) => {
 
   for (const mail of queue) {
     try {
-      const { error } = await resend.emails.send({
+      const { error } = await getResend().emails.send({
         from: mail.from,
         to: [mail.recipient],
         subject: mail.subject,

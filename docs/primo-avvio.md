@@ -51,7 +51,10 @@ Si mettono in `.env` (o `.env.local`), nella root del progetto. Il file non va m
 | `NUXT_SESSION_PASSWORD` | sì | Almeno 32 caratteri. Sigilla il cookie di sessione `nuxt-session`. |
 | `CRON_SECRET` | sì | Segreto che protegge gli endpoint `/api/cron/*`. |
 | `TRUST_PROXY_HOPS` | se c'è un proxy | **1.2.0.** Numero di proxy fidati davanti all'app (nginx, IIS, Apache...), di solito `1`. Serve ai limiti sui tentativi per riconoscere l'IP dei client da `X-Forwarded-For`. Senza proxy non va impostata: un valore sbagliato permette di falsificare l'IP. Vedi [accessi-e-autorizzazioni.md](accessi-e-autorizzazioni.md#limiti-ai-tentativi-120). |
-| `RESEND_API_KEY` | per le email | Chiave API di Resend. |
+| `PUBLIC_BASE_URL` | sì in produzione | **1.2.0.** Indirizzo pubblico dell'app, ad esempio `https://<dominio di produzione>` (senza `/` finale). Serve a costruire i link nelle email, i QR e le notifiche. In produzione, se manca, inviti e notifiche di prova rispondono 503 e all'avvio compare `[CONFIG] PUBLIC_BASE_URL mancante`. In sviluppo, se manca, vale `http://localhost:3000`. |
+| `EMAIL_FROM_DOMAIN` | no | **1.2.0.** Dominio dei mittenti (`invito@…`, `sistema@…`). Se manca si usa quello di `PUBLIC_BASE_URL`. Deve essere verificato su Resend. |
+| `EMAIL_DAILY_LIMIT`, `EMAIL_MONTHLY_LIMIT` | no | **1.2.0.** Quote di invio, default 90 al giorno e 2800 al mese (sotto i limiti del piano gratuito di Resend). |
+| `RESEND_API_KEY` | per le email | Chiave API di Resend. Dalla 1.2.0 l'app parte anche senza: le email non partono e restano con stato `failed`. |
 | `RESEND_TEST_RECIPIENT` | in sviluppo | Fuori produzione **tutte** le email vengono deviate su questo indirizzo. |
 | `FIREBASE_SERVICE_ACCOUNT` | per le push | JSON del service account Firebase, su una sola riga. |
 | `NUXT_PUBLIC_FIREBASE_*` | per le push | `API_KEY`, `AUTH_DOMAIN`, `PROJECT_ID`, `MESSAGING_SENDER_ID`, `APP_ID`, `VAPID_KEY`. |
@@ -265,8 +268,9 @@ db.email_queue.find({ type: "manager_invite" }).sort({ created_at: -1 }).limit(1
 db.managers.find({}, { user_id: 1, association_id: 1, manager_token: 1 })
 ```
 
-> In produzione il mittente è `"<nome ASD>" <sistema@<dominio di produzione>>` (oggi scritto nel codice di `send-invite`): il dominio deve essere verificato su Resend. Dalla 1.2.0 andrà nella configurazione (intervento `public-base-url`).
-> I limiti di invio sono fissati nel codice, a 90 email al giorno e 2800 al mese (`server/utils/email-engine.ts`). Oltre questi limiti le email restano in coda per il giorno o il mese successivo.
+> In produzione il mittente è `"<nome ASD>" <sistema@<dominio>>` per i manager e `"<nome ASD>" <invito@<dominio>>` per i soci. Dalla 1.2.0 il dominio viene da `EMAIL_FROM_DOMAIN` o da `PUBLIC_BASE_URL` e deve essere verificato su Resend.
+> I link nelle email (`/<slug>/join?t=…`) e l'immagine del QR (`/api/qr/…`) usano `PUBLIC_BASE_URL`, mai l'host della richiesta: in 1.1.x chi chiamava l'API con un header `Host` falso poteva far arrivare un'email vera con un link verso il proprio sito.
+> Quote: `EMAIL_DAILY_LIMIT` (default 90) e `EMAIL_MONTHLY_LIMIT` (default 2800). Oltre, l'invio va confermato e l'email resta in coda per il giorno o il mese successivo.
 
 ---
 
@@ -393,6 +397,8 @@ Tutti questi problemi sono documentati nell'analisi. Quelli ancora aperti verran
 | Le push ai soci non arrivano | Stessa causa: il token FCM viene inviato insieme all'email mascherata. |
 | `/<slug>/auth` e `/<slug>/membership` rispondono 404 | Pagine legacy rimosse in 1.2.0 (`cleanup-legacy`): il socio entra solo da `/<slug>/join`. In produzione (1.1.1) esistono ancora ma non vanno usate, come il vecchio `/login`. |
 | Un admin o un manager entrato con username e password vede «Permesso negato» sulle pagine `/<slug>/manager/...` | Il login con credenziali mette nella sessione le ASD dal vecchio campo `users.managed_asds`, non dalla collezione `managers`. I manager entrano con il codice a 9 caratteri; l'admin non ha questo problema. |
+| Inviti o notifica di prova rispondono 503 «Indirizzo pubblico non configurato» | In produzione manca `PUBLIC_BASE_URL` (1.2.0): vedi il passo 0. |
+| L'invito a un socio non arriva (1.1.x) | In 1.1.x il destinatario era l'email **cifrata** del socio: l'invio falliva. Risolto nella 1.2.0. |
 | I cron rispondono 503 | `CRON_SECRET` manca o ha meno di 16 caratteri (1.2.0): vedi il passo 8. |
 | `/api/cron/rolling` risponde 403 anche con il segreto giusto | La chiamata non arriva dalla stessa macchina (ad esempio passa da un proxy remoto): vedi il passo 8. |
 | Durante il lavoro nel pannello si finisce su `/login` o su «Permesso negato» | Comportamento voluto (1.2.0): un'API ha risposto 401 (sessione non più valida) o 403 (permesso revocato). Vedi [accessi-e-autorizzazioni.md](accessi-e-autorizzazioni.md). |

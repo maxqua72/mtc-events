@@ -5,20 +5,17 @@ export default defineEventHandler(async (event) => {
   // 1. Recupero parametri
   const token = getRouterParam(event, 'token')
   const query = getQuery(event)
-  const slug = query.slug as string
+  const slug = typeof query.slug === 'string' ? query.slug : ''
 
-  if (!token || !slug) {
+  if (!token || !slug || token.length > 64 || slug.length > 60) {
     throw createError({
       statusCode: 400,
       statusMessage: 'Parametri mancanti (token o slug)'
     })
   }
 
-  // 2. Costruzione link (quello che verrà scansionato)
-  const config = useRuntimeConfig()
-  const protocol = process.env.NODE_ENV === 'production' ? 'https' : 'http'
-  const host = getRequestHost(event)
-  const joinLink = `${protocol}://${host}/${slug}/join?t=${token}`
+  // 2. Link da codificare nel QR: dalla configurazione (PUBLIC_BASE_URL), mai dall'host della richiesta
+  const joinLink = joinUrl(slug, token)
 
   try {
     // 3. Generazione QR as Buffer
