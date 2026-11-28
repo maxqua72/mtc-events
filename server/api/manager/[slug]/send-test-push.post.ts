@@ -9,10 +9,8 @@ export default defineEventHandler(async (event) => {
   const body = await readBody(event)
   const { email, title, body: messageBody } = body
 
-  // 1. Determiniamo il dominio base per trasformare il percorso relativo in assoluto
-  const protocol = process.env.NODE_ENV === 'production' ? 'https' : 'http'
-  const host = getRequestHost(event) // Helper di H3 per ottenere il dominio corrente
-  const baseUrl = `${protocol}://${host}`
+  // 1. Indirizzo pubblico dalla configurazione, per trasformare i percorsi relativi in assoluti
+  const baseUrl = getPublicBaseUrl()
 
 
   const db = await getDb()
