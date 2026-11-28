@@ -23,7 +23,7 @@ Il piano completo e le priorità sono in `analisi-mtc-events.md` (sezioni 7 e 8)
 | 10 | member-session | `feat/1.2.0-member-session` | ✅ in `release/1.2.0` |
 | 11 | blind-index email | `feat/1.2.0-blind-index` | ✅ in `release/1.2.0` |
 | 12 | session-registry | `feat/1.2.0-session-registry` | ✅ in `release/1.2.0` |
-| 13 | rolling-fix | — | da fare |
+| 13 | rolling-fix | `feat/1.2.0-rolling-fix` | 🔄 in revisione |
 | 14 | email-queue | — | da fare |
 | 15 | asd-lifecycle | — | da fare |
 | 16 | fcm-sw | — | da fare |
@@ -314,3 +314,31 @@ Requisito: soci e manager inseriscono il codice una volta e poi usano la PWA com
 - Login, copia del cookie, logout, richiesta con la copia: 401.
 - Admin → scheda manager → «Disconnetti da tutti i dispositivi»: le API del manager rispondono 401; con il codice rientra.
 - Un visitatore non riceve cookie di sessione.
+
+## 13 — Eventi ricorrenti (rolling) corretti (1.2.0)
+
+`server/utils/rolling.ts` riscritto; lo usano il task notturno (`/api/cron/rolling`) e i pulsanti di rolling del manager.
+
+| Prima | Ora |
+|---|---|
+| Partiva da oggi, anche se il generatore iniziava più avanti | Parte dal giorno più avanti tra: il giorno dopo l'ultimo coperto, l'inizio del generatore, oggi |
+| Giorni e date con il fuso del server | Giorni di calendario nel fuso dell'ASD (`APP_TIMEZONE`, default `Europe/Rome`); date salvate a mezzogiorno come gli eventi creati a mano |
+| L'evento copiava tutto il generatore (`status`, `recurrence`, date di sistema, scadenza iscrizioni fissa, `association_id` anche come stringa) | Solo i campi dell'evento; programma con la data dell'occorrenza; `association_id` sempre ObjectId |
+| Doppioni con due rolling contemporanei (cron e pulsante) | Le date già presenti si saltano; indice unico `generator_occurrence_unique` su `{ generator_id, start_date }`, creato dal server al primo rolling |
+| `last_rolling_date` = data dell'ultimo evento creato | = ultimo giorno coperto (anche senza eventi in quei giorni) |
+| `rolling_trigger_days` mostrato nell'interfaccia ma ignorato: il task rigenerava ogni notte | Il task notturno rigenera solo quando mancano `rolling_trigger_days` giorni alla fine della scorta; i pulsanti manuali generano subito |
+
+Non cambia: ogni evento ricorrente dura un giorno (le date del generatore sono il periodo di validità, non la durata dell'evento).
+
+**Utenti:** i visitatori vedono gli stessi eventi ricorrenti, senza doppioni né date fuori periodo.
+
+**Compatibilità con i dati di produzione:** ✅ nessuna migrazione: gli eventi già generati restano (con i campi in più che avevano); `last_rolling_date` esistente vale come «coperto fino a», quindi il rolling riprende dal giorno dopo. ⚠️ Se in produzione ci sono già eventi doppi dello stesso generatore nello stesso giorno, l'indice unico non si crea (il server lo scrive nel log come `[ROLLING] Indice … non creato`) e il rolling resta comunque senza nuovi doppioni. Per contarli, in sola lettura:
+
+```js
+use mtcevents
+db.events.aggregate([{ $match: { generator_id: { $exists: true } } }, { $group: { _id: { g: "$generator_id", d: { $dateToString: { format: "%Y-%m-%d", date: "$start_date", timezone: "Europe/Rome" } } }, n: { $sum: 1 } } }, { $match: { n: { $gt: 1 } } }, { $count: "giorni_doppi" }])
+```
+
+Se il risultato non è vuoto, i doppioni vanno cancellati a mano dalla gestione eventi (tenendone uno per giorno), poi l'indice si crea al rolling successivo.
+
+**Verifica (provata dal vivo):** generatore martedì e domenica dal 10/12: il rolling manuale fino al 31/12 crea 6 eventi dal 13/12; ripetuto non ne crea altri; il cron con scorta sufficiente non genera nulla.
