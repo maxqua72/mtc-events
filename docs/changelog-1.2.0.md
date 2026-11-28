@@ -19,7 +19,7 @@ Il piano completo e le priorità sono in `analisi-mtc-events.md` (sezioni 7 e 8)
 | 7 | input-validation | `feat/1.2.0-input-validation` | ✅ in `release/1.2.0` |
 | 8 | public-base-url ed email | `feat/1.2.0-public-base-url` | ✅ in `release/1.2.0` |
 | 9 | uploads e header di sicurezza | `feat/1.2.0-uploads-headers` | ✅ in `release/1.2.0` |
-| 10 | member-session | `feat/1.2.0-member-session` | 🔄 in revisione |
+| 10 | member-session | `feat/1.2.0-member-session` | ✅ in `release/1.2.0` |
 | 11 | blind-index email | — | da fare |
 | 12 | session-registry | — | da fare |
 | 13 | rolling-fix | — | da fare |
