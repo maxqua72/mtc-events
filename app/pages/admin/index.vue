@@ -52,7 +52,7 @@ const restoreAsd = async (asd) => {
 
 // --- Logica MANAGER ---
 const handleAddManager = (asd) => {
-    console.log("Aggiunta manager per ASD:", asd._id);
+    debugLog("Aggiunta manager per ASD:", asd._id);
     asdForManager.value = asd
     showManagerModal.value = true
 }

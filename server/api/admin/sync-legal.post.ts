@@ -5,7 +5,7 @@ import path from 'path';
 
 export default defineEventHandler(async (event) => {
 
-  console.log('============= [SYNC LEGAL START] =============');
+  log.debug('[SYNC LEGAL] Inizio');
 
   // 1. Recupero database e corpo della richiesta
   const db = await getDb()
@@ -28,8 +28,8 @@ export default defineEventHandler(async (event) => {
   //const absolutePdfPath = path.join(process.cwd(), 'public', relativePdfPath);
   //const absoluteHtmlPath = path.join(process.cwd(), 'public', 'legal', type, htmlFileName);
 
-  let absolutePdfPath = '';
-  let absoluteHtmlPath = '';
+  let absolutePdfPath: string;
+  let absoluteHtmlPath: string;
 
   // Controlliamo se esiste il file in .output/public (Produzione)
   const existsInOutput = await fs.access(pathInOutput).then(() => true).catch(() => false);
@@ -46,13 +46,13 @@ export default defineEventHandler(async (event) => {
 
   try {
     // 3. Lettura del file PDF fisico e calcolo automatico dell'Hash SHA-256
-    console.log(`[SYNC LEGAL] Sincronizzazione documento legale: ${type} v${version}`);
+    log.info(`[SYNC LEGAL] Sincronizzazione documento legale: ${type} v${version}`);
     const pdfBuffer = await fs.readFile(absolutePdfPath);
     const hashSum = createHash('sha256');
     hashSum.update(pdfBuffer);
     const calculatedHash = hashSum.digest('hex');
 
-    console.log(`[SYNC LEGAL] Hash calcolato: ${calculatedHash} per il file ${pdfFileName}`);
+    log.info(`[SYNC LEGAL] Hash calcolato: ${calculatedHash} per il file ${pdfFileName}`);
 
     // 4. Lettura del file HTML pre-compilato (Sostituisce tutto il blocco PDF.js)
     let contentHtml = '';
@@ -75,7 +75,7 @@ export default defineEventHandler(async (event) => {
       { $set: { is_active: false } }
     );
 
-    console.log(`[SYNC LEGAL] Versioni precedenti di ${type} disattivate.`);
+    log.info(`[SYNC LEGAL] Versioni precedenti di ${type} disattivate.`);
 
     // Inseriamo il nuovo record prendendo il codice HTML puro dal file fisco
     const newDoc = {
@@ -90,7 +90,7 @@ export default defineEventHandler(async (event) => {
 
     await db.collection('legal_documents').insertOne(newDoc);
 
-    console.log(`[SYNC LEGAL] Nuovo documento ${type} v${version} inserito con successo.`);
+    log.info(`[SYNC LEGAL] Nuovo documento ${type} v${version} inserito con successo.`);
 
     return { 
       success: true, 

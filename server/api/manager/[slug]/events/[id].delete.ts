@@ -20,7 +20,7 @@ export default defineEventHandler(async (event) => {
     if (file) {
       try {
         await new GridFSBucket(db, { bucketName: 'resources' }).delete(file._id)
-        console.log(`File privato ${file._id} eliminato con l'evento.`)
+        log.info(`File privato ${file._id} eliminato con l'evento.`)
       } catch (err) {
         // Non blocchiamo la cancellazione dell'evento se il file fallisce
         console.error("Errore durante l'eliminazione del file GridFS:", safeError(err))

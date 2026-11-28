@@ -46,11 +46,12 @@ const walk = (dir: string): string[] => readdirSync(dir).flatMap((name) => {
   return /\.(ts|js|mjs|vue)$/.test(name) ? [path] : []
 })
 
-/** Argomenti di ogni console.*(…) con il numero di riga; i commenti a blocco sono ignorati */
+/** Argomenti di ogni console.*(…), debugLog(…) e log.*(…) con il numero di riga; i commenti a blocco sono ignorati */
 const consoleCalls = (raw: string) => {
   const source = raw.replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, ' '))
   const calls: Array<{ line: number, args: string }> = []
-  const re = /console\.(log|info|warn|error|debug)\s*\(/g
+  // console.* ovunque, debugLog (client) e log.* (server, logger con LOG_LEVEL)
+  const re = /(?:console\.(?:log|info|warn|error|debug)|\bdebugLog|\blog\.(?:debug|info|warn|error))\s*\(/g
   let m: RegExpExecArray | null
   while ((m = re.exec(source))) {
     let depth = 1
@@ -92,7 +93,7 @@ describe('nessun dato sensibile nei console.*', () => {
       '/* console.log(token) */',
       '// console.log(token)',
       'console.error(\'fallito:\', err)',
-      'console.log(\'stato:\', this.auth)',
+      'debugLog(\'stato:\', this.auth)',
       'console.log(`sessione: ${this.auth ? 1 : 0}`, this.auth.updatedAt)'
     ].join('\n')
     const calls = consoleCalls(src).map(c => ({ line: c.line, code: codeOnly(c.args) }))

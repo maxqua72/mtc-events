@@ -11,7 +11,7 @@ export const getDb = async () => {
   try {
     await client.connect()
     db = client.db(config.mongoDbName || 'mtcevents')
-    console.log('Successfully connected to MongoDB')
+    log.info('Successfully connected to MongoDB')
     return db
   } catch (e) {
     // Mai l'oggetto intero: può contenere l'URI con utente e password

@@ -346,7 +346,7 @@ const handleJoin = async (tokenToVerify) => {
         verifiedToken.value = finalToken
         status.value = 'legal' // Passiamo al componente del consenso
     } catch (e) {
-        console.log(e)
+        debugLog(e)
         status.value = 'input'
         errorMessage.value = e.statusMessage || 'Codice non valido o scaduto.'
     }
