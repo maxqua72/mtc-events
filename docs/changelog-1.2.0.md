@@ -24,7 +24,7 @@ Il piano completo e le priorità sono in `analisi-mtc-events.md` (sezioni 7 e 8)
 | 11 | blind-index email | `feat/1.2.0-blind-index` | ✅ in `release/1.2.0` |
 | 12 | session-registry | `feat/1.2.0-session-registry` | ✅ in `release/1.2.0` |
 | 13 | rolling-fix | `feat/1.2.0-rolling-fix` | ✅ in `release/1.2.0` |
-| 14 | email-queue | — | da fare |
+| 14 | email-queue | `feat/1.2.0-email-queue` | 🔄 in revisione |
 | 15 | asd-lifecycle | — | da fare |
 | 16 | fcm-sw | — | da fare |
 | 17 | tooling | — | da fare |
@@ -342,3 +342,21 @@ db.events.aggregate([{ $match: { generator_id: { $exists: true } } }, { $group: 
 Se il risultato non è vuoto, i doppioni vanno cancellati a mano dalla gestione eventi (tenendone uno per giorno), poi l'indice si crea al rolling successivo.
 
 **Verifica (provata dal vivo):** generatore martedì e domenica dal 10/12: il rolling manuale fino al 31/12 crea 6 eventi dal 13/12; ripetuto non ne crea altri; il cron con scorta sufficiente non genera nulla.
+
+## 14 — Coda email affidabile (1.2.0)
+
+| Prima | Ora |
+|---|---|
+| Un'email con errore restava `failed` per sempre | Errori temporanei ritentati (5 min, 15 min, 45 min, 2 h 15, 6 h 45); `failed` solo per errori sui dati o dopo 5 tentativi |
+| Due richieste contemporanee (doppio clic, invito + cron) potevano inviare due volte la stessa email | Presa in carico atomica (`pending` → `sending`) e chiave di idempotenza verso Resend |
+| Un processo interrotto durante l'invio lasciava l'email in sospeso | Un'email `sending` da più di 10 minuti torna disponibile |
+| L'invito appena creato poteva non partire subito: si inviava la più vecchia in coda | L'invito invia subito proprio la sua email; se Resend dà errore il pannello dice «verrà ritentato» |
+| Nel DB l'errore di Resend com'era | `last_error` ripulito (niente email o token) |
+
+Stati e comandi utili in [primo-avvio.md](primo-avvio.md#coda-email-120).
+
+**Utenti:** nessun cambiamento, salvo il messaggio «Invio non riuscito: verrà ritentato automaticamente» quando Resend non risponde.
+
+**Compatibilità con i dati di produzione:** ✅ nessuna migrazione. Le email già in coda (`pending`) vengono inviate come prima; quelle già `failed` della 1.1.x (ad esempio gli inviti ai soci con il destinatario cifrato) **non** vengono ritentate da sole: vanno reinviate dal pannello.
+
+**Verifica:** i test simulano Resend in tutti i casi. Non provata dal vivo per non inviare email reali; in sviluppo, con `RESEND_TEST_RECIPIENT`, si può inviare un invito e controllare in `email_queue` lo stato `sent`.

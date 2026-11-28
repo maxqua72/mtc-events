@@ -275,6 +275,22 @@ db.managers.find({}, { user_id: 1, association_id: 1, manager_token: 1 })
 > I link nelle email (`/<slug>/join?t=…`) e l'immagine del QR (`/api/qr/…`) usano `PUBLIC_BASE_URL`, mai l'host della richiesta: in 1.1.x chi chiamava l'API con un header `Host` falso poteva far arrivare un'email vera con un link verso il proprio sito.
 > Quote: `EMAIL_DAILY_LIMIT` (default 90) e `EMAIL_MONTHLY_LIMIT` (default 2800). Oltre, l'invio va confermato e l'email resta in coda per il giorno o il mese successivo.
 
+### Coda email (1.2.0)
+
+Ogni email passa da `email_queue`. Stati:
+
+| Stato | Significato |
+|---|---|
+| `pending` | Da inviare dal momento `scheduled_at` in poi (subito, oppure dopo una quota piena o un errore temporaneo). |
+| `sending` | Presa in carico da un processo. Se il processo si interrompe, dopo 10 minuti torna disponibile. |
+| `sent` | Inviata (`sent_at`), contata nelle quote tramite `email_logs`. |
+| `failed` | Non inviata: errore sui dati (indirizzo o mittente non validi) oppure 5 tentativi falliti. `last_error` dice perché (senza email né token). |
+
+- Gli inviti dal pannello inviano subito la propria email; il resto lo invia il cron `/api/cron/flush-email` (priorità 2 compresa).
+- **Errori temporanei** (rete, limiti di frequenza di Resend, chiave mancante o non valida): nuovo tentativo dopo 5 min, 15 min, 45 min, 2 h 15, 6 h 45; al quinto errore `failed`.
+- **Nessun doppio invio:** ogni email è presa in carico da un solo processo, e a Resend si passa l'ID dell'email come chiave di idempotenza.
+- Per ritentare a mano un'email `failed` (ad esempio dopo aver corretto il mittente): `db.email_queue.updateOne({ _id: ObjectId("<id>") }, { $set: { status: "pending", attempts: 0, scheduled_at: new Date() } })`, poi il cron o un nuovo invito.
+
 ---
 
 ## 6. Primo accesso del manager
