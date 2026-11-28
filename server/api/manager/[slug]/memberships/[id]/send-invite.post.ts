@@ -4,21 +4,23 @@ import QRCode from 'qrcode'
 
 export default defineEventHandler(async (event) => {
   // Nota: params è dentro event.context, ma assicuriamoci di tipizzarlo bene
-  const { id, slug } = event.context.params as { id: string, slug: string }
-  const body = await readBody(event)
-  const force_queue = body?.force_queue || false
+  const id = routeObjectId(event, 'id', 'ID socio')
+  const asd = await getManagedAsd(event)
+  const slug = asd.slug
+  const body = await readBody(event).catch(() => ({}))
+  const force_queue = body?.force_queue === true
 
   const db = await getDb()
   const isDev = process.env.NODE_ENV !== 'production'
 
   // 1. Recupero dati e statistiche aggiornate (Daily + Monthly)
-  const [membership, asd, stats] = await Promise.all([
-    db.collection('memberships').findOne({ _id: new ObjectId(id) }),
-    db.collection('associations').findOne({ slug }),
+  const [membership, stats] = await Promise.all([
+    // Solo un socio di questa ASD
+    db.collection('memberships').findOne({ _id: id, association_id: asdIdFilter(asd) }),
     getEmailStats(db) // Ora restituisce dailySent, dailyLimit, monthlySent, monthlyLimit
   ])
 
-  if (!membership || !asd) {
+  if (!membership) {
     throw createError({ statusCode: 404, message: 'Dati non trovati' })
   }
 

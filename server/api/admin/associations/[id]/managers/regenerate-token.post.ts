@@ -1,18 +1,9 @@
 import { ObjectId } from 'mongodb'
 
 export default defineEventHandler(async (event) => {
-  const asdId = getRouterParam(event, 'id')
-  const body = await readBody(event)
-  const email = body.email?.toLowerCase().trim()
-  
+  const asdId = routeObjectId(event, 'id', 'ID ASD')
+  const { email } = await validateBody(event, emailOnlySchema)
   const db = await getDb()
-
-  if (!asdId || !email) {
-    throw createError({ 
-      statusCode: 400, 
-      statusMessage: 'Parametri mancanti (ID ASD o Email)' 
-    })
-  }
 
   // 1. Troviamo l'utente manager tramite email
   const user = await db.collection('users').findOne({ email })
@@ -32,7 +23,7 @@ export default defineEventHandler(async (event) => {
   const result = await db.collection('managers').updateOne(
     { 
       user_id: user._id, 
-      association_id: new ObjectId(asdId) 
+      association_id: asdId
     },
     { 
       $set: { 

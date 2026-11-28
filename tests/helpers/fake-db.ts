@@ -1,22 +1,89 @@
 // tests/helpers/fake-db.ts
-// Database in memoria minimo, sufficiente per i findOne con filtri di uguaglianza
-// usati dagli helper di autorizzazione. Gli ObjectId sono confrontati come stringhe.
+// Database in memoria minimo per i test degli helper e degli handler.
+// Filtri supportati: uguaglianza, `$in`, `$ne`, chiavi annidate con il punto ("metadata.x").
+// Scritture: insertOne, updateOne/updateMany ($set, $setOnInsert, upsert), deleteOne.
+// Gli ObjectId sono confrontati come stringhe esadecimali.
+import { ObjectId } from 'mongodb'
+
 type Doc = Record<string, any>
 
-const same = (a: any, b: any) => {
-  if (a && typeof a === 'object' && typeof a.toHexString === 'function') a = a.toHexString()
-  if (b && typeof b === 'object' && typeof b.toHexString === 'function') b = b.toHexString()
-  return a === b
+const norm = (v: any) => (v && typeof v === 'object' && typeof v.toHexString === 'function') ? v.toHexString() : v
+const same = (a: any, b: any) => norm(a) === norm(b)
+
+const getPath = (doc: Doc, path: string) => path.split('.').reduce((v: any, k) => (v == null ? undefined : v[k]), doc)
+const setPath = (doc: Doc, path: string, value: any) => {
+  const keys = path.split('.')
+  let cur = doc
+  for (const k of keys.slice(0, -1)) cur = (cur[k] ??= {})
+  cur[keys[keys.length - 1]] = value
 }
 
-const matches = (doc: Doc, filter: Doc) =>
-  Object.entries(filter).every(([key, value]) => same(doc[key], value))
+const isOperatorObject = (v: any) => v && typeof v === 'object' && !(v instanceof ObjectId) && !(v instanceof Date)
+  && !Array.isArray(v) && Object.keys(v).some(k => k.startsWith('$'))
 
-export const createFakeDb = (data: Record<string, Doc[]>) => ({
-  collection: (name: string) => ({
-    findOne: async (filter: Doc) => (data[name] || []).find(doc => matches(doc, filter)) || null
-  })
-})
+const matchValue = (actual: any, cond: any): boolean => {
+  if (isOperatorObject(cond)) {
+    return Object.entries(cond).every(([op, arg]: [string, any]) => {
+      if (op === '$in') return arg.some((x: any) => same(actual, x))
+      if (op === '$ne') return !same(actual, arg)
+      if (op === '$gt') return actual > arg
+      throw new Error(`fake-db: operatore ${op} non supportato`)
+    })
+  }
+  return same(actual, cond)
+}
+
+export const matches = (doc: Doc, filter: Doc) =>
+  Object.entries(filter).every(([key, value]) => matchValue(getPath(doc, key), value))
+
+export const createFakeDb = (data: Record<string, Doc[]>) => {
+  const col = (name: string) => (data[name] ??= [])
+  const applyUpdate = (doc: Doc, update: Doc, inserting: boolean) => {
+    for (const [k, v] of Object.entries(update.$set || {})) setPath(doc, k, v)
+    if (inserting) for (const [k, v] of Object.entries(update.$setOnInsert || {})) setPath(doc, k, v)
+  }
+  return {
+    data,
+    collection: (name: string) => ({
+      findOne: async (filter: Doc) => col(name).find(doc => matches(doc, filter)) || null,
+      find: (filter: Doc = {}) => {
+        const rows = col(name).filter(doc => matches(doc, filter))
+        const cursor = { sort: () => cursor, project: () => cursor, toArray: async () => rows }
+        return cursor
+      },
+      insertOne: async (doc: Doc) => {
+        const insertedId = doc._id ?? new ObjectId()
+        col(name).push({ ...doc, _id: insertedId })
+        return { insertedId }
+      },
+      updateOne: async (filter: Doc, update: Doc, options: Doc = {}) => {
+        const doc = col(name).find(d => matches(d, filter))
+        if (doc) {
+          applyUpdate(doc, update, false)
+          return { matchedCount: 1, modifiedCount: 1, upsertedId: null }
+        }
+        if (options.upsert) {
+          const created: Doc = { _id: new ObjectId() }
+          for (const [k, v] of Object.entries(filter)) if (!isOperatorObject(v)) setPath(created, k, v)
+          applyUpdate(created, update, true)
+          col(name).push(created)
+          return { matchedCount: 0, modifiedCount: 0, upsertedId: created._id }
+        }
+        return { matchedCount: 0, modifiedCount: 0, upsertedId: null }
+      },
+      updateMany: async (filter: Doc, update: Doc) => {
+        const rows = col(name).filter(d => matches(d, filter))
+        rows.forEach(d => applyUpdate(d, update, false))
+        return { matchedCount: rows.length, modifiedCount: rows.length }
+      },
+      deleteOne: async (filter: Doc) => {
+        const i = col(name).findIndex(d => matches(d, filter))
+        if (i >= 0) col(name).splice(i, 1)
+        return { deletedCount: i >= 0 ? 1 : 0 }
+      }
+    })
+  }
+}
 
 /** Evento h3 minimo: basta il path per il middleware */
 export const fakeEvent = (path = '/') => ({ path, context: {} }) as any

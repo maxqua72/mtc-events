@@ -1,18 +1,12 @@
-import { ObjectId } from 'mongodb'
-
+// server/api/manager/[slug]/generators/[id]/index.delete.ts
 export default defineEventHandler(async (event) => {
+  const id = routeObjectId(event, 'id', 'ID generatore')
+  const asd = await getManagedAsd(event)
   const db = await getDb()
-  const id = getRouterParam(event, 'id')
-  const slug = getRouterParam(event, 'slug')
 
-  // Nota: Idealmente dovresti verificare che il generatore appartenga all'ASD dello slug
-  const result = await db.collection('generators').deleteOne({ 
-    _id: new ObjectId(id) 
-  })
-
+  const result = await db.collection('generators').deleteOne({ _id: id, association_id: asdIdFilter(asd) })
   if (result.deletedCount === 0) {
-    throw createError({ statusCode: 404, message: 'Generatore non trovato' })
+    throw createError({ statusCode: 404, statusMessage: 'Generatore non trovato.' })
   }
-
   return { success: true }
 })

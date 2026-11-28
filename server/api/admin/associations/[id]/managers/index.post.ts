@@ -1,13 +1,13 @@
 import { ObjectId } from 'mongodb'
 
 export default defineEventHandler(async (event) => {
-  const asdId = getRouterParam(event, 'id')
+  const asdId = routeObjectId(event, 'id', 'ID ASD')
+  const body = await validateBody(event, managerCreateSchema)
+  const email = body.email
   const db = await getDb()
-  const body = await readBody(event)
-  const email = body.email?.toLowerCase().trim()
 
-  if (!asdId || asdId === 'undefined') {
-    throw createError({ statusCode: 400, statusMessage: 'ID ASD mancante o non valido' })
+  if (!(await db.collection('associations').findOne({ _id: asdId }))) {
+    throw createError({ statusCode: 404, statusMessage: 'ASD non trovata.' })
   }
 
   // 1. Cerchiamo l'utente o lo creiamo se nuovo
@@ -32,7 +32,7 @@ export default defineEventHandler(async (event) => {
   await db.collection('managers').updateOne(
     { 
       user_id: new ObjectId(user._id), 
-      association_id: new ObjectId(asdId) 
+      association_id: asdId
     },
     { 
       $set: { 

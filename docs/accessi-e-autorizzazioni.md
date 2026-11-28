@@ -44,7 +44,7 @@ Dettagli:
 - L'utente della sessione viene riletto da `users` a ogni richiesta: se è stato cancellato, la risposta è 401.
 - **Revoca immediata:** togliere `is_admin` o cancellare il documento in `managers` toglie subito l'accesso alle API, anche con una sessione già aperta.
 - Il middleware normalizza il percorso (decodifica, slash doppi, maiuscole) prima del controllo; una codifica non valida dà 400.
-- Per le API manager il middleware mette in `event.context.authUser` l'utente e in `event.context.authAsd` l'ASD (null se l'admin usa uno slug inesistente). Le API non li usano ancora: lo faranno con l'intervento `input-validation`.
+- Per le API manager il middleware mette in `event.context.authUser` l'utente e in `event.context.authAsd` l'ASD (null se l'admin usa uno slug inesistente). Le API la leggono con `getManagedAsd(event)` (1.2.0).
 - L'admin passa anche sulle API manager: serve, ad esempio, per il caricamento del logo da `AsdModal` (`/api/manager/{slug}/resources`).
 
 ### API pubbliche con controlli specifici
@@ -103,14 +103,34 @@ I codici già emessi restano validi: valgono quelli nuovi creati o rigenerati da
 - Il login con password provvisoria (`must_change_password`) non apre la sessione e non restituisce più il `temp_token` fisso.
 - Username e password devono essere stringhe: un oggetto come `{"$ne": null}` dà 400. Lo stesso vale per il codice in `verify-token` e `join`.
 
+### Validazione degli input e isolamento tra ASD (1.2.0)
+
+File: `server/utils/validation.ts` (schemi zod e helper) e `server/utils/event-fields.ts`.
+
+- **Solo i campi ammessi.** Ogni API di scrittura legge il body con `validateBody(event, schema)`: i campi fuori schema vengono scartati, quelli sbagliati danno **400** con l'elenco dei problemi (`message`, ad esempio «Dati non validi. start_date: data non valida»). Non si fa mai `$set` dell'intero body.
+- **Isolamento tra ASD.** Nelle API `/api/manager/{slug}/**` ogni query per ID (eventi, generatori, soci, risorse) filtra anche per `association_id` dell'ASD della rotta. Un ID di un'altra ASD dà **404**, come un ID inesistente. `asdIdFilter` accetta l'ID sia come ObjectId sia come stringa (alcuni generatori storici lo hanno salvato così).
+- **ID.** Gli ID nella rotta o nel body devono essere 24 caratteri esadecimali: altrimenti **400** (prima spesso 500).
+- **Tipi.** Testi, date (`YYYY-MM-DD`), orari (`HH:MM`), booleani e numeri devono avere il tipo giusto: un oggetto come `{"$ne": null}` non arriva mai a MongoDB.
+- **Link.** I link degli eventi (iscrizione, locandina, immagine, mappa, sezioni) accettano `http(s)`, `mailto:`, `tel:`, percorsi relativi (`/api/assets/...`) e indirizzi senza schema (`www...`). `javascript:`, `data:` e gli altri schemi danno 400.
+
+| Oggetto | Campi salvati | Note |
+|---|---|---|
+| Evento | quelli della [whitelist pubblica](#campi-pubblici-whitelist) tranne `_id` | `association_id` sempre dalla rotta; `generator_id`, `created_at` non modificabili. L'immagine (`resource_id`) deve essere un file della stessa ASD. |
+| Generatore | campi dell'evento + `recurrence` (`days_of_week` 1–7, `rolling_days`, `rolling_trigger_days`, `direct_publish`) | `recurrence.last_rolling_date` la aggiorna solo il server durante il rolling: un form aperto prima non la riporta indietro. |
+| Socio | `name`, `surname`, `email` (formato valido), `member_code`, `start_date`, `expiry_date`, `status` | Con `_id` modifica solo un socio di quell'ASD; un `_id` inesistente dà 404 (prima creava un documento nuovo). Un'email mascherata (`m***@...`, vista admin) viene rifiutata invece di finire cifrata nel DB. |
+| ASD (admin) | `name`, `slug`, `theme_color`, `logo_url`, `icon_180_url`, `icon_192_url`, `icon_512_url`, `has_members`, `has_library` | Slug in minuscolo, unico (409 se già usato); se il form rimanda lo slug attuale non viene toccato. |
+| Manager (admin) | `email`, `name`, `surname` | Modifica, rigenerazione codice e rimozione solo per un manager di quell'ASD. |
+| Documento legale (admin) | `type` (`terms`, `privacy`, `cookies`), `version` (`1`, `1.0`, `1.0.2`) | Finiscono nel percorso del file: niente `../`. |
+
+Per aggiungere un campo a un form: aggiungerlo allo schema in `validation.ts` (e, se va mostrato ai visitatori, alla whitelist pubblica), altrimenti il server lo scarta senza errori.
+
 ### Cosa NON è ancora protetto
 
 Da risolvere negli interventi successivi della 1.2.0 (vedi [changelog-1.2.0.md](changelog-1.2.0.md)):
 
-- un manager autenticato può agire su eventi, generatori o soci di **un'altra** ASD conoscendone l'ID (le query per ID non filtrano per `association_id`);
-- i body delle richieste non sono validati (mass assignment);
 - `POST /api/asd/{slug}/join` registra nell'accettazione dei documenti legali l'IP letto da `X-Forwarded-For`, che il client può falsificare (dato informativo, non un controllo di accesso);
-- le API dei soci (`sync-status`, `sync-fcm-token`) lavorano per email e non per sessione.
+- le API dei soci (`sync-status`, `sync-fcm-token`) e `send-test-push` lavorano per email e non per sessione, e non hanno ancora la validazione (intervento `member-session`);
+- caricamento dei file: tipi e dimensioni non controllati (intervento `uploads`).
 
 ## Protezione lato client
 

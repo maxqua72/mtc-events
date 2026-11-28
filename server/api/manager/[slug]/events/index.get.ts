@@ -1,14 +1,11 @@
-// server/api/manager/[slug]/events.get.ts
+// server/api/manager/[slug]/events/index.get.ts
 export default defineEventHandler(async (event) => {
-  const slug = getRouterParam(event, 'slug')
+  const asd = await getManagedAsd(event)
   const db = await getDb()
 
-  const asd = await db.collection('associations').findOne({ slug })
-  if (!asd) return []
-
-  // Restituisce gli eventi futuri o recenti dell'ASD
+  // Tutti gli eventi dell'ASD (anche bozze), per la gestione
   return await db.collection('events')
-    .find({ association_id: asd._id })
+    .find({ association_id: asdIdFilter(asd) })
     .sort({ start_date: 1 })
     .toArray()
 })

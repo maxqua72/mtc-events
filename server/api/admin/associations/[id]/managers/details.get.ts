@@ -1,25 +1,9 @@
 import { ObjectId } from "mongodb"
 
 export default defineEventHandler(async (event) => {
-  const query = getQuery(event)
-  const email = query.email?.toString().toLowerCase().trim()
-  const asdId = query.asdId?.toString()
-
-  // 1. Validazione parametri
-  if (!email || !asdId) {
-    throw createError({ 
-      statusCode: 400, 
-      statusMessage: 'Parametri email e asdId sono obbligatori' 
-    })
-  }
-
-  // 2. Validazione formale dell'ObjectId
-  if (!ObjectId.isValid(asdId)) {
-    throw createError({ 
-      statusCode: 400, 
-      statusMessage: 'ID Associazione non valido' 
-    })
-  }
+  // L'ASD è quella della rotta (il vecchio parametro ?asdId= viene ignorato)
+  const asdId = routeObjectId(event, 'id', 'ID ASD')
+  const { email } = validateData({ email: getQuery(event).email }, emailOnlySchema)
 
   const db = await getDb()
 
@@ -36,7 +20,7 @@ export default defineEventHandler(async (event) => {
     // 4. Recupero Relazione Manager
     const managerData = await db.collection('managers').findOne({
       user_id: user._id,
-      association_id: new ObjectId(asdId)
+      association_id: asdId
     })
 
     // Restituiamo i dati dell'utente arricchiti dal token (se esiste)
