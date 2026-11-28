@@ -13,7 +13,6 @@ export default defineEventHandler(async (event) => {
   const rawId = asd._id.toString()
   const objectId = ObjectId.isValid(rawId) ? new ObjectId(rawId) : asd._id
 
-  console.log("Cerco generatori per ID:", targetId) // Debug log
 
   // Restituiamo tutti i generatori dell'associazione
   return await db.collection('generators')

@@ -220,7 +220,6 @@ const isInitializing = ref(false)
 watch(() => props.asd, (newAsd) => {
   // Attiviamo il blocco dell'inizializzazione
   isInitializing.value = true
-  console.log('🔍 [MODALE] Prop ASD ricevuta:', JSON.stringify(newAsd))
   
   if (newAsd) {
     // Modalità EDIT: mappiamo i dati reali dal DB
@@ -229,7 +228,6 @@ watch(() => props.asd, (newAsd) => {
       has_members: newAsd.has_members !== undefined ? newAsd.has_members : true,
       has_library: newAsd.has_library !== undefined ? newAsd.has_library : false
     }
-    console.log('✍️ [MODALE] Form inizializzato (Edit):', JSON.stringify(form.value))
     logoPreview.value = newAsd.logo_url || ''
     icon512Preview.value = newAsd.icon_512_url || ''
     icon192Preview.value = newAsd.icon_192_url || ''

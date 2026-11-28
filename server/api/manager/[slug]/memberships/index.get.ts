@@ -38,7 +38,6 @@ export default defineEventHandler(async (event) => {
   // 3. Controllo Incrociato Ruoli / Permessi
   const isAdminGlobal = user.is_admin === true || user.is_admin === "true"
 
-  console.log(`[DEBUG] User ${user.email} - isAdminGlobal: ${isAdminGlobal}`)
 
   // Controlliamo se questo utente è formalmente un manager di QUESTA specifica ASD
   const isLocalManager = await db.collection('managers').findOne({
@@ -46,9 +45,7 @@ export default defineEventHandler(async (event) => {
     association_id: new ObjectId(asd._id)
   })
 
- console.log(`[DEBUG] User_id ${user.id} - association_id ${asd._id} - isLocalManager:`, !!isLocalManager)
 
-  console.log(`[DEBUG] User ${user.email} - isLocalManager for ${asd.name}:`, !!isLocalManager)
 
   // La regola d'oro: Se sei il manager locale, vedi in chiaro. 
   // Se sei Admin globale MA NON gestisci questa ASD, i dati vengono mascherati.
@@ -57,7 +54,6 @@ export default defineEventHandler(async (event) => {
     shouldMask = true
   }
 
-  console.log(`[DEBUG] User ${user.email} - shouldMask:`, shouldMask)
 
   // 1. Recupero parallelo
   const [members, pendingEmails] = await Promise.all([
@@ -95,7 +91,7 @@ export default defineEventHandler(async (event) => {
       decryptedEmail = m.email ? decrypt(m.email).trim().toLowerCase() : ''
       decryptedSurname = m.surname ? decrypt(m.surname) : ''
     } catch (e) {
-      console.error(`Errore decriptazione per socio ${m._id}:`, e)
+      console.error(`Errore decriptazione per socio ${m._id}:`, safeError(e))
       decryptedEmail = "[ERRORE]"
       decryptedSurname = "[ERRORE]"
     }

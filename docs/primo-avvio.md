@@ -396,5 +396,5 @@ Tutti questi problemi sono documentati nell'analisi. Quelli ancora aperti verran
 | I cron rispondono 503 | `CRON_SECRET` manca o ha meno di 16 caratteri (1.2.0): vedi il passo 8. |
 | `/api/cron/rolling` risponde 403 anche con il segreto giusto | La chiamata non arriva dalla stessa macchina (ad esempio passa da un proxy remoto): vedi il passo 8. |
 | Durante il lavoro nel pannello si finisce su `/login` o su «Permesso negato» | Comportamento voluto (1.2.0): un'API ha risposto 401 (sessione non più valida) o 403 (permesso revocato). Vedi [accessi-e-autorizzazioni.md](accessi-e-autorizzazioni.md). |
-| Il server stampa email e sessioni nei log | Log di debug da eliminare: non condividere i log. |
+| Il server stampa email e sessioni nei log | Solo in 1.1.x: risolto nella 1.2.0 (vedi [log.md](log.md)). I log della 1.1.x vanno comunque trattati come riservati. |
 | Le API admin e manager rispondono 401/403 | Comportamento corretto dalla 1.1.1: serve una sessione con il ruolo giusto, vedi [accessi-e-autorizzazioni.md](accessi-e-autorizzazioni.md). Restano altri punti aperti (validazione dei dati, upload): **non esporre un'istanza di test su Internet.** |

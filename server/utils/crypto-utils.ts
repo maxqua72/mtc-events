@@ -125,7 +125,7 @@ export const getSecureValue = (
 
     return '****'; // Fallback di sicurezza
   } catch (error) {
-    console.error(`Errore durante la decriptazione del campo ${fieldType}:`, error);
+    console.error(`Errore durante la decriptazione del campo ${fieldType}:`, safeError(error));
     return 'ERRORE_DATI';
   }
 };

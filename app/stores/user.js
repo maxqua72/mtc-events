@@ -75,7 +75,7 @@ export const useUserStore = defineStore('user', {
             // useUserSession è il composable di nuxt-auth-utils
             const { user, loggedIn } = useUserSession()
 
-            console.log(`[STORE INIT] 🔑 Stato sessione pre-fetch - loggedIn: ${loggedIn.value}, email: ${user.value?.email || 'nessuna'}`);
+            console.log(`[STORE INIT] 🔑 Stato sessione pre-fetch - loggedIn: ${loggedIn.value}`);
 
 
             // TRUCCO: Se siamo su client, forziamo un fetch() per essere sicuri 
@@ -133,8 +133,7 @@ export const useUserStore = defineStore('user', {
 
     this.auth = cleanedUser
 
-                console.log(`[STORE INIT] 🛡️ Auth impostato nello store per:`, this.auth.email);
-                console.log(`🛡️ [${process.server ? 'SERVER' : 'CLIENT'}] Sessione sicura caricata per:`, user.value.email);
+                console.log(`🛡️ [${process.server ? 'SERVER' : 'CLIENT'}] Sessione sicura caricata.`);
 
             } else {
                 console.log(`🔒 [${process.server ? 'SERVER' : 'CLIENT'}] Nessuna sessione sicura trovata.`);
@@ -196,7 +195,7 @@ export const useUserStore = defineStore('user', {
             }
             this.isInitialized = true
             console.log('📦 Store idratato con successo')
-            console.log(`[STORE INIT] 🏁 Fine inizializzazione CLIENT. Stato auth finale:`, this.auth);
+            console.log(`[STORE INIT] 🏁 Fine inizializzazione. Sessione: ${this.auth ? 'presente' : 'assente'}`);
         },
 
         // Salva lo stato attuale nel localStorage
@@ -209,7 +208,7 @@ export const useUserStore = defineStore('user', {
                 lastVisitedAsd: this.lastVisitedAsd
             }
             localStorage.setItem('user_data', JSON.stringify(dataToSave))
-            console.log('💾 Dati salvati nel LocalStorage:', dataToSave)
+            console.log('💾 Dati salvati nel LocalStorage:', { asd: dataToSave.followedAsds })
         },
         /**
          * Registra l'interesse per una ASD e inizializza il profilo se nuovo

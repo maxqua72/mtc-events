@@ -15,7 +15,7 @@ Il piano completo e le priorità sono in `analisi-mtc-events.md` (sezioni 7 e 8)
 | 3 | auth-server (cron, 401 lato client) | `feat/1.2.0-auth-server` | ✅ in `release/1.2.0` |
 | 4 | public-api (proiezioni) | `feat/1.2.0-public-api` | ✅ in `release/1.2.0` |
 | 5 | rate-limit e token | `feat/1.2.0-rate-limit` | ✅ in `release/1.2.0` |
-| 6 | log-hygiene | — | da fare |
+| 6 | log-hygiene | `feat/1.2.0-log-hygiene` | ✅ in `release/1.2.0` |
 | 7 | input-validation | — | da fare |
 | 8 | public-base-url ed email | — | da fare |
 | 9 | uploads e header di sicurezza | — | da fare |
@@ -147,3 +147,17 @@ Nota sui cron: dietro nginx sulla stessa macchina ogni richiesta arriva dall'ind
 - `/<slug>/join` con 11 codici sbagliati di fila: l'undicesimo mostra «Troppi tentativi. Riprova tra 15 minuti.». Per ripartire: `db.rate_limits.deleteMany({})`.
 - Utente con `must_change_password: true`: da `/<slug>/join` → «Hai le credenziali di accesso?» → nuova password → si resta connessi.
 - Un socio e un manager creati o rigenerati dopo il rilascio ricevono codici sull'alfabeto leggibile; i vecchi codici funzionano ancora.
+
+## 6 — Niente dati sensibili nei log (1.2.0)
+
+- Nuovo `server/utils/safe-log.ts`: `safeError(err)` scrive solo nome, codice e messaggio dell'errore, senza credenziali negli URI, Bearer, chiavi private, email e token lunghi. Lo usano tutti i `console.error` del server.
+- Tolti i log che scrivevano: il documento del manager **con il codice di accesso** e i codici cercati (`verify-token`), l'email al login, le email di chi apre l'elenco soci, la risposta completa di FCM (con i token dei dispositivi), il destinatario delle email non inviate, i percorsi e i parametri di debug di `sync-legal`.
+- L'errore di connessione al DB non scrive più l'oggetto intero (poteva contenere l'URI con la password); quello di Firebase scrive solo il codice (il messaggio poteva contenere un pezzo della chiave privata).
+- Client: tolte email, token FCM, identità e oggetto di sessione dai log di store utente, sidebar, gestione FCM, modale ASD e plugin Firebase. Store e middleware girano anche nel rendering lato server, quindi quei log finivano nei log di produzione.
+- Nuovo test `tests/server/log-hygiene.test.ts` che blocca il ritorno di log con dati sensibili. Regole in [log.md](log.md).
+
+**Utenti:** nessun cambiamento visibile.
+
+**Compatibilità con i dati di produzione:** ✅ nessun dato modificato. ⚠️ I log già scritti dalla 1.1.x in produzione possono contenere email, codici manager e dati FCM: vanno trattati come riservati ed eventualmente cancellati o ruotati, secondo la politica di conservazione del server.
+
+**Verifica:** avviare l'app, aprire le pagine pubbliche, sbagliare un codice in `/<slug>/join` e un login, entrare come admin e aprire `/admin` e l'elenco soci: nel log del server non devono comparire email, codici o token.

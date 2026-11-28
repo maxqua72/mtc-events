@@ -14,8 +14,6 @@ export default defineEventHandler(async (event) => {
   const host = getRequestHost(event) // Helper di H3 per ottenere il dominio corrente
   const baseUrl = `${protocol}://${host}`
 
-  console.log('Base URL determinato:', baseUrl)
-  console.log('ASD :', slug)
 
   const db = await getDb()
 
@@ -35,7 +33,6 @@ export default defineEventHandler(async (event) => {
       : `${baseUrl}${asd.logo_url}`
   }
   //asdLogo = 'https://cdn-icons-png.flaticon.com/512/190/190411.png'
-  console.log('ASD Logo URL:', asdLogo)
 
   // 1. Recuperiamo la membership per avere i token
   const membership = await db.collection('memberships').findOne({
@@ -78,16 +75,15 @@ export default defineEventHandler(async (event) => {
   }))
 
   try {
-    console.log('Tipo di fbAdmin:', typeof fbAdmin)
-    console.log('Funzioni disponibili:', Object.keys(fbAdmin))
     //const messaging = fbAdmin.messaging()
     // Invio massivo (multicast)
     //const response = await fbAdmin.messaging().sendEach(messages)
     const response = await fbMessaging.sendEach(messages)
 
-    console.log('Risposta invio FCM:', response)
-    if (response.responses?.[0]?.error) {
-      console.log('Dettaglio Errore FCM:', JSON.stringify(response.responses[0].error, null, 2))
+    // Solo i codici d'errore: la risposta completa contiene i token dei dispositivi
+    const fcmErrors = response.responses?.filter((r: any) => r.error).map((r: any) => r.error.code)
+    if (fcmErrors?.length) {
+      console.warn('[FCM] Invio di prova con errori:', fcmErrors.join(', '))
     }
 
 
@@ -97,7 +93,7 @@ export default defineEventHandler(async (event) => {
       failureCount: response.failureCount
     }
   } catch (error) {
-    console.error('Errore invio FCM:', error)
+    console.error('[FCM] Errore invio:', safeError(error))
     throw createError({
       statusCode: 500,
       statusMessage: 'Errore durante l\'invio della notifica'

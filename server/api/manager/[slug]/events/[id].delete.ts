@@ -24,7 +24,7 @@ export default defineEventHandler(async (event) => {
         await bucket.delete(file._id) 
         console.log(`File privato ${file._id} eliminato con l'evento.`)
       } catch (err) {
-        console.error("Errore durante l'eliminazione del file GridFS:", err)
+        console.error("Errore durante l'eliminazione del file GridFS:", safeError(err))
         // Non blocchiamo la cancellazione dell'evento se il file fallisce
       }
     }

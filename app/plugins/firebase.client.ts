@@ -85,7 +85,7 @@ export default defineNuxtPlugin((nuxtApp) => {
   // 3. Ascolta i messaggi quando l'app è APERTA (foreground)
   if (messaging) {
     onMessage(messaging, (payload) => {
-      console.log('Messaggio ricevuto in primo piano: ', payload)
+      console.log('[FCM] Messaggio ricevuto in primo piano')
       // Qui potresti mostrare un toast o un alert personalizzato nell'app
 
       // Se abbiamo i permessi, forziamo il banner di sistema

@@ -6,8 +6,6 @@ import path from 'path';
 export default defineEventHandler(async (event) => {
 
   console.log('============= [SYNC LEGAL START] =============');
-  console.log(`[DEBUG] process.cwd(): ${process.cwd()}`);
-  console.log(`[DEBUG] __dirname (se disponibile): ${typeof __dirname !== 'undefined' ? __dirname : 'N/A'}`);
 
   // 1. Recupero database e corpo della richiesta
   const db = await getDb()
@@ -16,7 +14,6 @@ export default defineEventHandler(async (event) => {
   const body = await readBody(event);
   const { type, version } = body; // es: type: 'terms', version: '1.0'
 
-  console.log(`[DEBUG] Parametri ricevuti -> type: "${type}", version: "${version}"`);
 
   if (!type || !version) {
     throw createError({ statusCode: 400, statusMessage: 'Tipo documento e versione sono obbligatori' });
@@ -43,18 +40,14 @@ export default defineEventHandler(async (event) => {
   const existsInOutput = await fs.access(pathInOutput).then(() => true).catch(() => false);
 
   if (existsInOutput) {
-    console.log(`[DEBUG] Ambiente di Produzione rilevato. Uso i file dentro .output/public`);
     absolutePdfPath = pathInOutput;
     absoluteHtmlPath = path.join(process.cwd(), '.output', 'public', 'legal', type, htmlFileName);
   } else {
-    console.log(`[DEBUG] Ambiente Locale/Sviluppo rilevato. Uso i file dentro public/`);
     absolutePdfPath = pathInRoot;
     absoluteHtmlPath = path.join(process.cwd(), 'public', 'legal', type, htmlFileName);
   }
 
   // 🔍 LOG PERCORSI CALCOLATI: Vedrai l'esatta stringa che Node.js passa al sistema operativo
-  console.log(`[DEBUG] Percorso assoluto PDF atteso:  ${absolutePdfPath}`);
-  console.log(`[DEBUG] Percorso assoluto HTML atteso: ${absoluteHtmlPath}`);
 
   try {
     // 3. Lettura del file PDF fisico e calcolo automatico dell'Hash SHA-256
@@ -123,7 +116,7 @@ export default defineEventHandler(async (event) => {
     // Se è un errore di Nuxt già creato, lo rilanciamo direttamente
     if (error.statusCode) throw error;
 
-    console.error('[SYNC LEGAL ERROR]', error);
+    console.error('[SYNC LEGAL ERROR]', safeError(error));
     throw createError({ 
       statusCode: 500, 
       statusMessage: 'Errore interno durante la sincronizzazione dei documenti' 

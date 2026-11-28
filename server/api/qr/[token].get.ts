@@ -40,7 +40,7 @@ export default defineEventHandler(async (event) => {
     
     return qrBuffer
   } catch (err) {
-    console.error('[QR_GEN_ERROR]', err)
+    console.error('[QR_GEN_ERROR]', safeError(err))
     throw createError({
       statusCode: 500,
       statusMessage: 'Errore durante la creazione del QR Code'
