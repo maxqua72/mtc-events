@@ -4,7 +4,8 @@ export default defineEventHandler(async (event) => {
   requireCronSecret(event)
 
   try {
-    const taskResult = await runTask('email/flush')
+    // Esito registrato in cron_runs (pagina di stato dell'admin)
+    const taskResult = await runRecordedTask('email/flush', 'cron')
 
     return {
       success: true,
