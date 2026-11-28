@@ -18,7 +18,16 @@ Questa cartella è versionata (tranne l'analisi) e viene aggiornata a ogni inter
 | `npm run dev` | Server di sviluppo su `http://localhost:3000`. |
 | `npm test` | Test automatici (non richiede MongoDB). |
 | `node scripts/audit/check-uploads.mjs` | Controllo in sola lettura dei file caricati (tipi non ammessi, tipo dichiarato diverso dal contenuto, file troppo grandi). Usa `MONGODB_URI`. |
+| `mongosh "<URI>" --file scripts/migrations/001-email-blind-index.mongosh.js` | Migrazione 001 (`email_hash` dei soci), con `MIGRATION_ENV_FILE`. Di default in prova; scrive solo con `MIGRATION_APPLY=1`. Vedi la voce 11 del changelog. |
 | `npm run build` | Build di produzione in `.output/`; il `postbuild` crea `build.zip` (solo Windows, PowerShell). |
+
+## Migrazioni
+
+Le migrazioni dei dati stanno in `scripts/migrations/`, numerate, e **non partono mai da sole**. Si eseguono con **mongosh**, quindi anche direttamente sul server di produzione, senza Node né il progetto. Regole: idempotenti; di default in prova (nessuna scrittura), scrivono solo con `MIGRATION_APPLY=1`; non cancellano dati; prima di applicarle in produzione serve un backup (`mongodump`). Le chiavi si leggono dal file `.env` dell'app indicato in `MIGRATION_ENV_FILE` (non finiscono nella cronologia dei comandi), e lo script non le stampa mai.
+
+| Migrazione | Cosa fa |
+|---|---|
+| `001-email-blind-index.mongosh.js` | Calcola `email_hash` per le tessere dei soci; conta le email condivise (ammesse); con `MIGRATION_INDEX=1` crea l'indice per le ricerche. |
 
 ## Branch
 

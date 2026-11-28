@@ -21,7 +21,7 @@ Il piano completo e le priorità sono in `analisi-mtc-events.md` (sezioni 7 e 8)
 | 8 | public-base-url ed email | `feat/1.2.0-public-base-url` | ✅ in `release/1.2.0` |
 | 9 | uploads e header di sicurezza | `feat/1.2.0-uploads-headers` | ✅ in `release/1.2.0` |
 | 10 | member-session | `feat/1.2.0-member-session` | ✅ in `release/1.2.0` |
-| 11 | blind-index email | — | da fare |
+| 11 | blind-index email | `feat/1.2.0-blind-index` | ✅ in `release/1.2.0` |
 | 12 | session-registry | — | da fare |
 | 13 | rolling-fix | — | da fare |
 | 14 | email-queue | — | da fare |
@@ -267,3 +267,31 @@ db.email_queue.aggregate([{ $group: { _id: { type: "$type", status: "$status" },
 **Utenti:** solo l'admin vede le nuove voci. **Compatibilità con i dati di produzione:** ✅ nessun impatto.
 
 **Verifica:** entrare come admin, aprire `/admin` e cliccare «Documenti legali» dalla barra laterale e dal pulsante.
+
+## 11 — Blind index dell'email dei soci (1.2.0)
+
+- Nuovo `server/utils/blind-index.ts`: `email_hash` = HMAC-SHA256 dell'email normalizzata, con `BLIND_INDEX_KEY` o una chiave derivata da `ENCRYPTION_KEY`. Dettagli in [accessi-e-autorizzazioni.md](accessi-e-autorizzazioni.md#email-dei-soci-cifratura-e-blind-index-120).
+- **Email condivise ammesse:** genitore e figlio minore possono avere la stessa email, quindi l'impronta non è unica e non c'è un controllo dei doppioni. La creazione di un socio con un'email già presente crea una nuova tessera (prima, nelle intenzioni, aggiornava quella esistente; in pratica non la trovava mai).
+- Due ricerche cercavano l'email **cifrata** (IV casuale) e quindi non trovavano mai nulla; ora usano l'impronta:
+  - **`verify-token` del manager:** la sua tessera da socio non veniva mai trovata (`id_membership` sempre vuoto); ora viene collegata, e messa anche in sessione, se è l'unica con quell'email o l'unica con quell'email e lo stesso nome; altrimenti nessuna (il manager usa il proprio codice socio);
+  - **ricerca soci:** per email intera, con tutte le tessere che la condividono.
+- Nuova migrazione `scripts/migrations/001-email-blind-index.mongosh.js`, eseguibile con **mongosh** (anche sul server, senza Node né il progetto). Provata in locale: prova senza scritture, applicazione, rilancio idempotente, email condivise contate, impronte identiche a quelle dell'app, errore chiaro senza chiave.
+
+**Utenti:** nessun cambiamento nei form.
+
+**Compatibilità con i dati di produzione:** ✅ la migrazione aggiunge solo il campo `email_hash` (e un indice, se richiesto); non modifica né cancella altro. In produzione oggi le tessere sono poche o nessuna. ⚠️ Da fare dopo il deploy della 1.2.0 (finché manca l'impronta, quelle tessere non si trovano per email e non si collegano al manager). Sul server, in bash, con lo stesso file `.env` dell'app:
+
+```bash
+mongodump --uri "<MONGODB_URI>" --db mtcevents --out backup-prima-della-001
+```
+```bash
+MIGRATION_ENV_FILE=/percorso/.env mongosh "<MONGODB_URI>" --file 001-email-blind-index.mongosh.js
+```
+Se il riepilogo è corretto (nessuna email non decifrabile):
+```bash
+MIGRATION_ENV_FILE=/percorso/.env MIGRATION_APPLY=1 MIGRATION_INDEX=1 mongosh "<MONGODB_URI>" --file 001-email-blind-index.mongosh.js
+```
+
+Il file dello script va copiato sul server (si trova in `scripts/migrations/` del progetto). In alternativa si lancia dal PC verso il DB di produzione, se la porta di MongoDB è raggiungibile solo tramite un tunnel SSH: `ssh -L 27018:127.0.0.1:27017 <utente>@<server>` e poi `mongodb://…@127.0.0.1:27018/…` come URI. Le chiavi devono essere quelle dell'app di produzione, altrimenti le impronte non corrispondono.
+
+**Verifica:** come manager, cercare un socio scrivendo l'email intera: compaiono tutte le tessere con quell'email. Creare due soci con la stessa email: entrambi vengono salvati.

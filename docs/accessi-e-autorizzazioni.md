@@ -133,7 +133,7 @@ File: `server/utils/validation.ts` (schemi zod e helper) e `server/utils/event-f
 |---|---|---|
 | Evento | quelli della [whitelist pubblica](#campi-pubblici-whitelist) tranne `_id` | `association_id` sempre dalla rotta; `generator_id`, `created_at` non modificabili. L'immagine (`resource_id`) deve essere un file della stessa ASD. |
 | Generatore | campi dell'evento + `recurrence` (`days_of_week` 1–7, `rolling_days`, `rolling_trigger_days`, `direct_publish`) | `recurrence.last_rolling_date` la aggiorna solo il server durante il rolling: un form aperto prima non la riporta indietro. |
-| Socio | `name`, `surname`, `email` (formato valido), `member_code`, `start_date`, `expiry_date`, `status` | Con `_id` modifica solo un socio di quell'ASD; un `_id` inesistente dà 404 (prima creava un documento nuovo). Un'email mascherata (`m***@...`, vista admin) viene rifiutata invece di finire cifrata nel DB. |
+| Socio | `name`, `surname`, `email` (formato valido), `member_code`, `start_date`, `expiry_date`, `status` | Con `_id` modifica solo un socio di quell'ASD; un `_id` inesistente dà 404 (prima creava un documento nuovo). Un'email mascherata (`m***@...`, vista admin) viene rifiutata invece di finire cifrata nel DB. Più soci della stessa ASD possono avere la stessa email (genitore e figlio minore). |
 | ASD (admin) | `name`, `slug`, `theme_color`, `logo_url`, `icon_180_url`, `icon_192_url`, `icon_512_url`, `has_members`, `has_library` | Slug in minuscolo, unico (409 se già usato); se il form rimanda lo slug attuale non viene toccato. |
 | Manager (admin) | `email`, `name`, `surname` | Modifica, rigenerazione codice e rimozione solo per un manager di quell'ASD. |
 | Documento legale (admin) | `type` (`terms`, `privacy`, `cookies`), `version` (`1`, `1.0`, `1.0.2`) | Finiscono nel percorso del file: niente `../`. |
@@ -167,6 +167,21 @@ Per aggiungere un campo a un form: aggiungerlo allo schema in `validation.ts` (e
 La CSP ammette: risorse dello stesso sito, script e stili inline (necessari a Nuxt), immagini anche esterne `https:`, connessioni a `*.googleapis.com` (Firebase), iframe di `docs.google.com` (anteprima PDF esterni). Quando in produzione la console resta pulita su pagine pubbliche, gestione, PWA e notifiche, si può rinominare l'header in `Content-Security-Policy` (un cambio in `security-headers.ts`).
 
 **Controllo dell'origine (CSRF):** una richiesta `POST`/`PUT`/`PATCH`/`DELETE` su `/api/**` con un header `Origin` di un altro sito (o `null`) riceve **403** «Origine della richiesta non ammessa». Ammessi l'host della richiesta e quello di `PUBLIC_BASE_URL`. Senza `Origin` (cron, curl) la richiesta passa: i browser lo mandano sempre tra siti diversi. Si aggiunge al cookie `SameSite=Lax`.
+
+### Email dei soci: cifratura e blind index (1.2.0)
+
+Email e cognome dei soci sono cifrati con AES-256-GCM e IV casuale (`server/utils/crypto-utils.ts`): la stessa email cifrata due volte dà due valori diversi, quindi **non si può cercare per email cifrata**. Per le ricerche ogni tessera ha anche `email_hash` (`server/utils/blind-index.ts`):
+
+```
+email_hash = HMAC-SHA256(chiave, email in minuscolo e senza spazi esterni)   // 64 caratteri esadecimali
+```
+
+- **Chiave:** `BLIND_INDEX_KEY` (almeno 32 caratteri) se impostata, altrimenti derivata da `ENCRYPTION_KEY` con HKDF. Senza la chiave dall'impronta non si risale all'email.
+- **Usi:** `verify-token` del manager, per trovare la sua tessera da socio e metterla in sessione; ricerca soci per **email intera** in `GET /api/asd/{slug}/search` (il cognome cifrato non è ricercabile).
+- **Email condivise:** più tessere della stessa ASD possono avere la stessa email (genitore e figlio minore), quindi l'impronta **non è unica**. Per il manager si collega la tessera solo se è l'unica con quell'email, o l'unica con quell'email e lo stesso nome dell'utente; altrimenti nessuna, e il manager attiva la propria con il codice socio.
+- **Tessere senza `email_hash`** (create prima della 1.2.0): vanno aggiornate con la migrazione `scripts/migrations/001-email-blind-index.mongosh.js` (vedi [changelog-1.2.0.md](changelog-1.2.0.md)); finché manca, non vengono trovate da queste ricerche.
+- ⚠️ **Se cambia la chiave** (`BLIND_INDEX_KEY` o `ENCRYPTION_KEY`), tutte le impronte vanno ricalcolate rilanciando la migrazione con `MIGRATION_APPLY=1`.
+- Indice (non unico) `association_email_hash` su `{ association_id, email_hash }`, creato dalla migrazione con `MIGRATION_INDEX=1`.
 
 ### Cosa NON è ancora protetto
 

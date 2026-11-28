@@ -54,6 +54,7 @@ Si mettono in `.env` (o `.env.local`), nella root del progetto. Il file non va m
 | `PUBLIC_BASE_URL` | sì in produzione | **1.2.0.** Indirizzo pubblico dell'app, ad esempio `https://<dominio di produzione>` (senza `/` finale). Serve a costruire i link nelle email, i QR e le notifiche. In produzione, se manca, inviti e notifiche di prova rispondono 503 e all'avvio compare `[CONFIG] PUBLIC_BASE_URL mancante`. In sviluppo, se manca, vale `http://localhost:3000`. |
 | `EMAIL_FROM_DOMAIN` | no | **1.2.0.** Dominio dei mittenti (`invito@…`, `sistema@…`). Se manca si usa quello di `PUBLIC_BASE_URL`. Deve essere verificato su Resend. |
 | `EMAIL_DAILY_LIMIT`, `EMAIL_MONTHLY_LIMIT` | no | **1.2.0.** Quote di invio, default 90 al giorno e 2800 al mese (sotto i limiti del piano gratuito di Resend). |
+| `BLIND_INDEX_KEY` | no | **1.2.0.** Chiave (almeno 32 caratteri) per l'impronta dell'email dei soci (`email_hash`). Se manca è derivata da `ENCRYPTION_KEY`. Se la imposti o la cambi dopo aver inserito soci, rilancia la migrazione 001 con `MIGRATION_APPLY=1`. |
 | `UPLOAD_MAX_MB` | no | **1.2.0.** Dimensione massima di un file caricato, default 10. Con nginx davanti, anche `client_max_body_size` deve essere almeno così (il default di nginx è 1 MB). |
 | `RESEND_API_KEY` | per le email | Chiave API di Resend. Dalla 1.2.0 l'app parte anche senza: le email non partono e restano con stato `failed`. |
 | `RESEND_TEST_RECIPIENT` | in sviluppo | Fuori produzione **tutte** le email vengono deviate su questo indirizzo. |

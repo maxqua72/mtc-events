@@ -56,9 +56,9 @@ export default defineEventHandler(async (event) => {
         association_id: asd._id,
         $or: [
           { name: searchRegex },
-          { surname: searchRegex },
-          { email: searchRegex },
-          { member_code: searchRegex }
+          { member_code: searchRegex },
+          // cognome ed email sono cifrati: l'email si trova solo per intero, tramite l'impronta
+          ...(q.includes('@') ? [{ email_hash: emailBlindIndex(q) }] : [])
         ]
       },
       { projection: { name: 1, surname: 1, email: 1, member_code: 1, status: 1, expiry_date: 1 } }
