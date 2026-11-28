@@ -7,6 +7,7 @@ import * as validation from '../../server/utils/validation'
 import * as eventFields from '../../server/utils/event-fields'
 import { safeError } from '../../server/utils/safe-log'
 import { encrypt } from '../../server/utils/crypto-utils'
+import { emailBlindIndex } from '../../server/utils/blind-index'
 import eventPut from '../../server/api/manager/[slug]/events/[id].put'
 import eventGet from '../../server/api/manager/[slug]/events/[id].get'
 import eventDelete from '../../server/api/manager/[slug]/events/[id].delete'
@@ -124,6 +125,7 @@ beforeEach(() => {
   vi.stubGlobal('validateBody', async (_e: any, schema: any) => validation.validateData(body, schema))
   vi.stubGlobal('safeError', safeError)
   vi.stubGlobal('encrypt', encrypt)
+  vi.stubGlobal('emailBlindIndex', emailBlindIndex)
   vi.stubGlobal('generateUniqueShortToken', async () => 'ABCDEF')
 })
 
