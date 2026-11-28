@@ -13,7 +13,7 @@ Il piano completo e le priorità sono in `analisi-mtc-events.md` (sezioni 7 e 8)
 | 1 | Test automatici | `feat/1.2.0-test-setup` | ✅ in `release/1.2.0` |
 | 2 | Pulizia del codice legacy | `feat/1.2.0-cleanup-legacy` | ✅ in `release/1.2.0` |
 | 3 | auth-server (cron, 401 lato client) | `feat/1.2.0-auth-server` | ✅ in `release/1.2.0` |
-| 4 | public-api (proiezioni) | — | da fare |
+| 4 | public-api (proiezioni) | `feat/1.2.0-public-api` | ✅ in `release/1.2.0` |
 | 5 | rate-limit e token | — | da fare |
 | 6 | log-hygiene | — | da fare |
 | 7 | input-validation | — | da fare |
@@ -94,3 +94,28 @@ Dettagli in [accessi-e-autorizzazioni.md](accessi-e-autorizzazioni.md).
 **Verifica:**
 - `curl http://127.0.0.1:3000/api/cron/rolling` → 401; con `-H "Authorization: Bearer undefined"` → 401; col segreto giusto → 200. Senza `CRON_SECRET` nell'ambiente → 503.
 - Entrare come admin su `/admin`, togliere `is_admin` all'utente nel DB, fare un'azione nel pannello → «Permesso negato». Cancellare l'utente (di prova) e ripetere → `/login?redirect=%2Fadmin`.
+
+## 4 — Solo campi pubblici nelle API pubbliche (1.2.0)
+
+- Nuovo `server/utils/public-fields.ts`: whitelist dei campi pubblici di ASD ed eventi (`toPublicAsd`, `toPublicEvent`). Elenco completo in [accessi-e-autorizzazioni.md](accessi-e-autorizzazioni.md#campi-pubblici-whitelist).
+- La applicano `GET /api/asd/{slug}`, `GET /api/asd/{slug}/events`, `GET /api/events/{id}` e gli eventi di `GET /api/asd/{slug}/search`. Prima restituivano il documento intero, compresi i campi arrivati con il body del client o copiati dai generatori.
+- Già dalla 1.1.1: niente bozze né soci ai visitatori. Le API dei soci (`verify-token`, `join`, `sync-*`) restano agli interventi `member-session` e `rate-limit`; gli asset (`/api/assets/{id}`) a `uploads`.
+
+**Utenti:** nessun cambiamento visibile se tutti i campi mostrati dalle pagine pubbliche sono nella whitelist (verificato sul codice delle pagine e dal vivo).
+
+**Compatibilità con i dati di produzione:** ✅ nessun dato modificato. ⚠️ Da controllare: in produzione eventi o ASD potrebbero avere campi storici, con nomi diversi da quelli usati oggi dal form, che le pagine pubbliche mostrano. Questi campi sparirebbero dalle pagine. Per verificarlo, query in sola lettura da `mongosh` sul DB di produzione, da confrontare con la whitelist:
+
+```js
+use mtcevents
+db.events.aggregate([{ $project: { k: { $objectToArray: "$$ROOT" } } }, { $unwind: "$k" }, { $group: { _id: "$k.k", n: { $sum: 1 } } }, { $sort: { _id: 1 } }])
+db.associations.aggregate([{ $project: { k: { $objectToArray: "$$ROOT" } } }, { $unwind: "$k" }, { $group: { _id: "$k.k", n: { $sum: 1 } } }, { $sort: { _id: 1 } }])
+```
+
+Restituiscono solo i **nomi** dei campi e quanti documenti li hanno, non i valori.
+
+**Esito sul DB di produzione (28/11/2026):** ✅ compatibile, nessun campo mostrato dalle pagine pubbliche resta fuori.
+
+- Eventi (48): tutti i campi sono nella whitelist tranne `asd_slug` (22), `association_id`, `generator_id` (26), `status` (26), `created_at`, `updated_at`. Sono campi interni: nessuna pagina pubblica li legge dall'evento (`asd_slug` lo invia il form di creazione, `status` lo copia il generatore).
+- ASD (1): tutti nella whitelist tranne `created_at`, `updated_at` e `managers`. `managers` è un array salvato nel documento dell'ASD e in 1.1.1 esce da `GET /api/asd/{slug}` a chiunque. Il pannello admin non ne ha bisogno: lo ricostruisce da `GET /api/admin/associations`. Con la 1.2.0 non esce più.
+
+**Verifica:** `curl http://localhost:3000/api/asd/<slug>` e `/api/asd/<slug>/events`: nessun `association_id`, `created_at` o campo interno; le pagine `/<slug>/events` e `/<slug>/events/<id>` mostrano titolo, data, luogo, contatti e immagine come prima.

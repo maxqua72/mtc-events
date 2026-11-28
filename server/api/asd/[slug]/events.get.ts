@@ -38,5 +38,6 @@ export default defineEventHandler(async (event) => {
         .sort({ start_date: 1 })
         .toArray()
 
-    return events
+    // Solo i campi pubblici (server/utils/public-fields.ts)
+    return events.map(toPublicEvent)
 })

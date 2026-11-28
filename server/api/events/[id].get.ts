@@ -29,5 +29,6 @@ export default defineEventHandler(async (event) => {
     }
   }
 
-  return eventData
+  // Solo i campi pubblici, anche per i manager (che hanno le API /api/manager/...)
+  return toPublicEvent(eventData)
 })
