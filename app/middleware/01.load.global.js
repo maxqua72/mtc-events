@@ -3,8 +3,8 @@ export default defineNuxtRouteMiddleware(async (to) => {
   const asdStore = useAsdStore()
   const userStore = useUserStore()
 
-  console.log(`[MIDDLEWARE LOAD] 🚦 Entrato per la rotta: ${to.path} (Server: ${import.meta.server})`);
-  console.log(`[MIDDLEWARE LOAD] 📊 Stato store pre-init - isInitialized: ${userStore.isInitialized}, hasAuth: ${!!userStore.auth}`);
+  debugLog(`[MIDDLEWARE LOAD] 🚦 Entrato per la rotta: ${to.path} (Server: ${import.meta.server})`);
+  debugLog(`[MIDDLEWARE LOAD] 📊 Stato store pre-init - isInitialized: ${userStore.isInitialized}, hasAuth: ${!!userStore.auth}`);
 
   // 1. INIZIALIZZAZIONE STORE (Nessuna esclusione per /admin!)
   // Deve girare sia su Server che su Client per sincronizzare Nuxt Auth Utils
@@ -14,7 +14,7 @@ export default defineNuxtRouteMiddleware(async (to) => {
     await userStore.initStore()
   }
 
-  console.log(`[MIDDLEWARE LOAD] 🏁 Uscito da middleware. isInitialized: ${userStore.isInitialized}, isAdmin: ${userStore.isAdmin}`);
+  debugLog(`[MIDDLEWARE LOAD] 🏁 Uscito da middleware. isInitialized: ${userStore.isInitialized}, isAdmin: ${userStore.isAdmin}`);
 
   // 1. ESCLUSIONE SISTEMA E ADMIN
   // Non eseguire il middleware se:
@@ -58,7 +58,7 @@ export default defineNuxtRouteMiddleware(async (to) => {
     // Altrimenti carichiamo i dati
     try {
       await asdStore.loadAsd(slug)
-    } catch (e) {
+    } catch {
     throw createError({
       statusCode: 404,
       message: `L'associazione "${slug}" non è censita nei nostri sistemi.`,

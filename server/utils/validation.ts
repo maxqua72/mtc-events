@@ -225,3 +225,9 @@ export const testPushSchema = z.object({
   title: z.string().trim().max(100).optional(),
   body: z.string().trim().min(1, 'obbligatorio').max(500)
 })
+
+/** Pagina di stato: task da lanciare a mano */
+export const runCronSchema = z.object({ task: z.enum(['generators/rolling', 'email/flush']) })
+
+/** Pagina di stato: email di prova (di default all'admin stesso) */
+export const testEmailSchema = z.object({ email: emailField.optional() })

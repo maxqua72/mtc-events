@@ -13,7 +13,7 @@ if (!admin.apps.length) {
     admin.initializeApp({
       credential: admin.credential.cert(serviceAccount)
     })
-    console.log('[FIREBASE ADMIN] ✅ Inizializzato correttamente')
+    log.info('[FIREBASE ADMIN] ✅ Inizializzato correttamente')
   } catch (error) {
     // Né l'errore intero né il suo messaggio: un JSON non valido ne riporterebbe un pezzo (chiave privata)
     const e = error as any

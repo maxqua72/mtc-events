@@ -96,6 +96,8 @@ Dettagli:
 | `GET /api/asd/{slug}/search` | Bozze e soci solo per manager dell'ASD e admin; i soci senza token. Eventi con i soli campi pubblici (1.2.0). Testo cercato con escaping. ASD inesistente: 404. |
 | `GET /api/auth/permissions` | Solo per l'utente in sessione (401 altrimenti); `?email=` ignorato. |
 | `GET /api/admin/users/search` | Solo admin; restituisce id, email, nome, cognome. |
+| `GET /api/health` | Pubblica (1.2.0), per un monitoraggio esterno: `{ ok: true }` con 200 se il database risponde, `{ ok: false }` con 503 altrimenti. Nessun altro dato. |
+| `GET /api/admin/status`, `POST /api/admin/status/run-cron`, `/test-email`, `/test-push` | Solo admin (1.2.0): pagina di stato. Della configurazione dice solo se c'è ed è valida, mai il valore. `run-cron` accetta solo i task in elenco; la notifica di prova va solo ai dispositivi dell'admin che la manda. |
 
 ### Campi pubblici (whitelist)
 
@@ -266,6 +268,7 @@ Limiti noti:
 | `/` | tutti | Smista: admin → `/admin`, manager → dashboard, socio/visitatore → ultima ASD seguita. |
 | `/login` | admin | Login con username e password, anche senza ASD (1.2.0). |
 | `/admin`, `/admin/legal` | admin | Gestione ASD e manager; pubblicazione documenti legali (raggiungibile da «Documenti legali» nella barra laterale e in cima a `/admin`, 1.2.0). |
+| `/admin/stato` | admin | Stato del server (1.2.0): configurazione, database, cron, coda email, notifiche, con le prove. Dalla barra laterale, «Stato del server». |
 | `/<slug>` , `/<slug>/events`, `/<slug>/events/<id>` | tutti | Pagine pubbliche dell'ASD. |
 | `/<slug>/join` | soci, manager, admin | Attivazione con codice (6 o 9 caratteri) o credenziali; accettazione documenti legali. |
 | `/<slug>/manager/...` | manager dell'ASD, admin | dashboard, events, generators, memberships, resources. |

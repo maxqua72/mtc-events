@@ -249,27 +249,27 @@ watch(() => props.asd, (newAsd) => {
     icon512Preview.value = ''
     icon192Preview.value = ''
     icon180Preview.value = ''
-    console.log('✍️ [MODALE] Form inizializzato (Creazione)')
+    debugLog('✍️ [MODALE] Form inizializzato (Creazione)')
   }
 
   // Rilasciamo il blocco subito dopo il ciclo di rendering di Vue
   nextTick(() => {
     isInitializing.value = false
-    console.log('🔓 [MODALE] Stato isInitializing resettato a FALSE')
+    debugLog('🔓 [MODALE] Stato isInitializing resettato a FALSE')
   })
 }, { immediate: true, deep: true })
 
 // Gestione dipendenza moduli: scatta SOLO se l'utente clicca sul toggle a schermo
 watch(() => form.value.has_members, (newHasMembers) => {
   // Se stiamo caricando i dati dal DB, non fare nulla e mantieni il valore originale
-  console.log(`⚡ [MODALE] Intercettato cambio has_members -> ${newHasMembers}. Initializing è: ${isInitializing.value}`)
+  debugLog(`⚡ [MODALE] Intercettato cambio has_members -> ${newHasMembers}. Initializing è: ${isInitializing.value}`)
   if (isInitializing.value) {
-    console.log('🛑 [MODALE] Watch interrotto perché isInitializing è TRUE')
+    debugLog('🛑 [MODALE] Watch interrotto perché isInitializing è TRUE')
     return
   }
 
   if (!newHasMembers) {
-    console.log('📉 [MODALE] Soci disattivati. Spengo anche la biblioteca.')
+    debugLog('📉 [MODALE] Soci disattivati. Spengo anche la biblioteca.')
     form.value.has_library = false
   }
 })

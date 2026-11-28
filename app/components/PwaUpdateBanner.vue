@@ -46,7 +46,7 @@ onMounted(() => {
   // DEBUG: Decommenta la riga sotto per forzare la visualizzazione anche nel browser normale
   // isInstalled.value = true; 
 
-  console.log(isStandalone ? 'App in modalità PWA' : 'App in modalità Browser')
+  debugLog(isStandalone ? 'App in modalità PWA' : 'App in modalità Browser')
 })
 
 // Creiamo un riferimento che sarà vero solo sul client e se pwa è definito

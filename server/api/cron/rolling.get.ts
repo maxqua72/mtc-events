@@ -9,7 +9,8 @@ export default defineEventHandler(async (event) => {
 
   requireCronSecret(event)
 
-  const result = await runTask('generators/rolling')
+  // Esito registrato in cron_runs (pagina di stato dell'admin)
+  const result = await runRecordedTask('generators/rolling', 'cron')
 
   return {
     success: true,

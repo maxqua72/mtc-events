@@ -10,28 +10,28 @@ const isOpen = ref(false)
 
 // Riconosce se la risorsa è un'immagine, anche senza estensione, gestendo data-URI, PDF e rotte API note
 const isImage = computed(() => {
-    console.log(`Verifica se fileUrl è immagine: ${props.fileUrl}`)
+    debugLog(`Verifica se fileUrl è immagine: ${props.fileUrl}`)
     if (!props.fileUrl) return false
     
     // Controlla se è un data-URI immagine
-    console.log(`Controllo data-URI: ${props.fileUrl.startsWith('data:image/')}`)
+    debugLog(`Controllo data-URI: ${props.fileUrl.startsWith('data:image/')}`)
     if (props.fileUrl.startsWith('data:image/')) return true
     
     // Controlla se è esplicitamente un PDF
     const isPdf = /\.pdf($|\?)/i.test(props.fileUrl)
-    console.log(`Controllo PDF: ${isPdf}`)
+    debugLog(`Controllo PDF: ${isPdf}`)
     if (isPdf) return false
 
     // Estensioni immagine comuni
     const commonImageExtensions = /\.(jpg|jpeg|png|webp|gif|svg)($|\?)/i.test(props.fileUrl)
-    console.log(`Controllo estensioni immagine: ${commonImageExtensions}`)
+    debugLog(`Controllo estensioni immagine: ${commonImageExtensions}`)
     if (commonImageExtensions) return true
 
     // --- AGGIUNTA FONDAMENTALE PER IL TUO CASO ---
     // Rileva se l'URL appartiene alla tua rotta API per gli asset (confermata dall'inspector)
     // L'URL è /api/assets/<ID>
     const isApiAssetRoute = props.fileUrl.includes('/api/assets/')
-    console.log(`Controllo rotta API asset: ${isApiAssetRoute}`)
+    debugLog(`Controllo rotta API asset: ${isApiAssetRoute}`)
     if (isApiAssetRoute) return true
     // --------------------------------------------
 
@@ -40,7 +40,7 @@ const isImage = computed(() => {
     const noExtension = !props.fileUrl.includes('.')
     const currentHost = typeof window !== 'undefined' ? window.location.hostname : ''
     const isInternal = !props.fileUrl.startsWith('http') || props.fileUrl.includes(currentHost)
-    console.log(`Controllo rotta interna: ${isInternal}`)
+    debugLog(`Controllo rotta interna: ${isInternal}`)
 
     if (noExtension && isInternal) return true
 

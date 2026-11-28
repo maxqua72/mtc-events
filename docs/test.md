@@ -46,6 +46,7 @@ tests/
     email-queue.test.ts     coda email: presa in carico atomica, idempotenza, tentativi, quote
     asd-lifecycle.test.ts   ASD archiviate e chiusura delle tessere
     fcm.test.ts             token push (limite, doppioni, pulizia) e script delle notifiche ad app chiusa
+    system-status.test.ts   registro dei cron, controlli di configurazione, livelli di log
     log-hygiene.test.ts     niente dati sensibili nei console.* di server/ e app/ (vedi log.md)
     rate-limit.test.ts      limiti ai tentativi, IP del client, codici casuali, password, login e cambio password
     crypto-utils.test.ts    cifratura, mascheramento, hash password (server/utils/crypto-utils.ts)
@@ -92,7 +93,15 @@ Nei test degli handler, gli helper di `server/utils` usati come globali (`valida
 | `rate-limit.test.ts` (22 test) | 429 dopo il limite di errori con `Retry-After`; i successi e gli errori 500 non contano; scadenza della finestra e azzeramento; limiti separati per IP; IP dal socket, da `X-Forwarded-For` solo con `TRUST_PROXY_HOPS`; codici soci e manager sull'alfabeto leggibile; policy e verifica della password; handler di login e cambio password: niente `temp_token`, sessione aperta, 400 con operatori Mongo, 429 dopo 5 errori anche con la password giusta, stessa risposta per utente inesistente e password sbagliata, contatori condivisi. |
 | `crypto-utils.test.ts` (7 test) | encrypt/decrypt reversibili, IV casuale, formato `iv:tag:testo`, dati in chiaro passano invariati, dato manomesso rifiutato, mascheramento email/cognome, hash password compatibile con il login. |
 
-Totale: 216 test.
+| `system-status.test.ts` (10 test) | Registro dei cron: esecuzione riuscita con riepilogo, errore ripulito (niente email) e rilanciato, task sconosciuto rifiutato senza eseguirlo; ultima esecuzione, ultima riuscita e ritardo; controlli di configurazione: tutto ok senza mai riportare i valori, errori e avvisi in produzione, tolleranze in sviluppo; logger: livello di default e `LOG_LEVEL`, niente scrittura sotto il livello. |
+
+Totale: 226 test.
+
+## Lint e controllo prima del commit (1.2.0)
+
+`npm run lint` esegue ESLint con la configurazione di `@nuxt/eslint` (Vue, TypeScript, auto-import di Nuxt e Nitro), in `eslint.config.mjs`. Gli **errori** bloccano; gli **avvisi** (variabili inutilizzate, props senza tipo, props modificate dai componenti) segnalano codice esistente da migliorare un po' alla volta. Le regole solo di stile sui template sono spente.
+
+Con `npm run hooks:install` (una volta per clone) git esegue `npm run check` (lint + test) prima di ogni commit e lo blocca se qualcosa fallisce. In casi eccezionali si salta con la variabile `SKIP_SIMPLE_GIT_HOOKS=1`.
 
 **Testare un handler di API.** Si importa il file (`import handler from '../../server/api/...'`) e lo si chiama con un evento finto: `await handler(fakeEvent('/percorso'))`. Le funzioni globali che usa (`getDb`, `getRouterParam`, `getSessionDbUser`, le funzioni di `server/utils`...) vanno simulate con `vi.stubGlobal`. Esempio: `tests/server/public-api.test.ts`.
 

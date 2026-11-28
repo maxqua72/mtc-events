@@ -76,6 +76,7 @@ export const validateUploadedFile = (data: Uint8Array | undefined | null): Allow
 export const safeFilename = (name: unknown, type: AllowedType) => {
   const base = String(name ?? '')
     .split(/[\\/]/).pop()!
+    // eslint-disable-next-line no-control-regex -- toglie i caratteri di controllo dal nome del file
     .replace(/[\u0000-\u001f\u007f"<>|:*?]/g, '')
     .replace(/\.[^.]*$/, '')
     .trim()

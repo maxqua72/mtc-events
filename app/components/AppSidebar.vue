@@ -25,6 +25,14 @@
                 <span>Documenti legali</span>
               </NuxtLink>
             </li>
+            <li>
+              <NuxtLink to="/admin/stato"
+                class="flex items-center gap-3 px-3 py-2.5 rounded-md text-sm font-black text-white bg-white/5 hover:bg-white/10 transition-all border border-white/5"
+                active-class="!text-chess-gold !border-chess-gold/50 shadow-lg shadow-black/20">
+                <Icon name="fa6-solid:heart-pulse" size="14" />
+                <span>Stato del server</span>
+              </NuxtLink>
+            </li>
           </ul>
           <div class="mt-6 border-t border-white/10"></div>
         </div>
@@ -77,7 +85,7 @@ const route = useRoute()
 const userStore = useUserStore()
 const asdSlug = computed(() => route.params.asd_slug)
 
-console.log(`[UI RENDER] 🖥️ Componente montato. IsAdmin: ${userStore.isAdmin}, IsManager per ${asdSlug.value}: ${userStore.isManager(asdSlug.value)}`);
+debugLog(`[UI RENDER] 🖥️ Componente montato. IsAdmin: ${userStore.isAdmin}, IsManager per ${asdSlug.value}: ${userStore.isManager(asdSlug.value)}`);
 
 
 const isAdmin = computed(() => {

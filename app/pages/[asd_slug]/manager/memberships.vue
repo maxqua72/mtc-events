@@ -14,7 +14,7 @@ const isManagerOfAsd = computed(() => {
 })
 const isReadOnlyAdmin = computed(() => isAdmin.value && !isManagerOfAsd.value)
 
-console.log(`[DEBUG] isAdmin: ${isAdmin.value} - isManagerOfAsd: ${isManagerOfAsd.value} - isReadOnlyAdmin: ${isReadOnlyAdmin.value}`)
+debugLog(`[DEBUG] isAdmin: ${isAdmin.value} - isManagerOfAsd: ${isManagerOfAsd.value} - isReadOnlyAdmin: ${isReadOnlyAdmin.value}`)
 
 // Recuperiamo prima le info dell'ASD per avere l'ID
 const { data: asd } = await useFetch(`/api/asd/${asd_slug}`)

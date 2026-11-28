@@ -7,7 +7,7 @@ export default defineNuxtConfig({
   },
   compatibilityDate: '2025-07-15',
   devtools: { enabled: true },
-  modules: ['@vite-pwa/nuxt', '@nuxtjs/tailwindcss', '@nuxt/icon', '@pinia/nuxt', '@nuxt/image', 'nuxt-auth-utils'],
+  modules: ['@vite-pwa/nuxt', '@nuxtjs/tailwindcss', '@nuxt/icon', '@pinia/nuxt', '@nuxt/image', 'nuxt-auth-utils', '@nuxt/eslint'],
   image: {
     format: ['webp'],
     // Opzionale: definisci dimensioni standard per le tue card
@@ -57,7 +57,7 @@ export default defineNuxtConfig({
   },
   css: ['@/assets/css/main.css'],
   pwa: {
-    disable: process.dev, // Disabilita PWA in sviluppo per evitare cache aggressive
+    disable: import.meta.dev, // Disabilita PWA in sviluppo per evitare cache aggressive
     registerType: 'autoUpdate', //-- aggiorna senza avvertire l'utente (non ideale per app con dati dinamici come la nostra)
     //registerType: 'prompt',
     manifest: {

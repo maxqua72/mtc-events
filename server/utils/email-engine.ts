@@ -101,7 +101,7 @@ export const processEmailQueue = async (db: any, maxPriority = 2, onlyId?: unkno
     return { status: 'monthly_limit_reached', processed: 0, sent: 0 };
   }
   if (stats.dailySent >= stats.dailyLimit) {
-    console.log('[EMAIL] Quota giornaliera raggiunta');
+    log.info('[EMAIL] Quota giornaliera raggiunta');
     return { status: 'daily_limit_reached', processed: 0, sent: 0 };
   }
 

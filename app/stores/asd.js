@@ -17,7 +17,7 @@ export const useAsdStore = defineStore('asd', {
         const data = await $fetch(`/api/asd/${slug}`)
         if (data) {
           this.info = data
-          console.log(`✅ Store ASD popolato per: ${slug}`)
+          debugLog(`✅ Store ASD popolato per: ${slug}`)
         }
       } catch (error) {
         console.error("❌ Errore caricamento ASD nello store:", error)

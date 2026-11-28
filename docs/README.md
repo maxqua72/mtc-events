@@ -17,6 +17,9 @@ Questa cartella è versionata (tranne l'analisi) e viene aggiornata a ogni inter
 |---|---|
 | `npm run dev` | Server di sviluppo su `http://localhost:3000`. |
 | `npm test` | Test automatici (non richiede MongoDB). |
+| `npm run lint` | Controllo del codice con ESLint (`eslint.config.mjs`). `npm run lint:fix` corregge da solo ciò che può. |
+| `npm run check` | Lint e test insieme: è quello che esegue il controllo prima di ogni commit. |
+| `npm run hooks:install` | Una volta per clone: installa il controllo prima del commit (`simple-git-hooks`, configurato in `package.json`). |
 | `node scripts/audit/check-uploads.mjs` | Controllo in sola lettura dei file caricati (tipi non ammessi, tipo dichiarato diverso dal contenuto, file troppo grandi). Usa `MONGODB_URI`. |
 | `mongosh "<URI>" --file scripts/migrations/001-email-blind-index.mongosh.js` | Migrazione 001 (`email_hash` dei soci), con `MIGRATION_ENV_FILE`. Di default in prova; scrive solo con `MIGRATION_APPLY=1`. Vedi la voce 11 del changelog. |
 | `npm run build` | Build di produzione in `.output/`; il `postbuild` crea `build.zip` (solo Windows, PowerShell). |

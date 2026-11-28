@@ -72,16 +72,16 @@ export const useUserStore = defineStore('user', {
             }
 
             // TRACCIAMENTO INITIAL
-            console.log(`[STORE INIT] 🚀 Partito su: ${import.meta.server ? 'SERVER' : 'CLIENT'}`);
+            debugLog(`[STORE INIT] 🚀 Partito su: ${import.meta.server ? 'SERVER' : 'CLIENT'}`);
 
-            console.log('🔄 Avvio idratazione store...');
+            debugLog('🔄 Avvio idratazione store...');
 
             /*
             // Se siamo sul client e l'auth c'è già (passato dal server tramite payload),
             // marchiamo come inizializzato e non rifacciamo i controlli server.
             if (import.meta.client && this.auth) {
                 this.isInitialized = true
-                console.log('📦 [CLIENT] Store idratato automaticamente dal payload del Server.');
+                debugLog('📦 [CLIENT] Store idratato automaticamente dal payload del Server.');
                 return
             }
 */
@@ -89,7 +89,7 @@ export const useUserStore = defineStore('user', {
             // useUserSession è il composable di nuxt-auth-utils
             const { user, loggedIn } = useUserSession()
 
-            console.log(`[STORE INIT] 🔑 Stato sessione pre-fetch - loggedIn: ${loggedIn.value}`);
+            debugLog(`[STORE INIT] 🔑 Stato sessione pre-fetch - loggedIn: ${loggedIn.value}`);
 
 
             // TRUCCO: Se siamo su client, forziamo un fetch() per essere sicuri 
@@ -97,11 +97,11 @@ export const useUserStore = defineStore('user', {
             /*
             if (import.meta.client && loggedIn.value) {
                 try {
-                    console.log(`[STORE INIT] ⏳ Forzo fetch() su Client...`);
+                    debugLog(`[STORE INIT] ⏳ Forzo fetch() su Client...`);
                     await fetch()
                 } catch (err) {
                     console.error("⚠️ Impossibile forzare il fetch della sessione sul client:", err)
-                    console.log(`[STORE INIT] ✅ Fetch completato - loggedIn: ${loggedIn.value}, email: ${user.value?.email || 'nessuna'}`);
+                    debugLog(`[STORE INIT] ✅ Fetch completato - loggedIn: ${loggedIn.value}, email: ${user.value?.email || 'nessuna'}`);
                 }
             }
             */
@@ -117,7 +117,7 @@ export const useUserStore = defineStore('user', {
                 // NON facciamo il 'return' vuoto: forziamo la fetch per aggiornare il cookie!
                 if (loggedIn.value) {
                     try {
-                        console.log(`[STORE INIT] ⏳ Forzo fetch() su Client per Rolling Session...`);
+                        debugLog(`[STORE INIT] ⏳ Forzo fetch() su Client per Rolling Session...`);
                         await fetch() // Questo invoca l'endpoint API e attiva il Set-Cookie!
 
                         if (user.value) {
@@ -147,10 +147,10 @@ export const useUserStore = defineStore('user', {
 
     this.auth = cleanedUser
 
-                console.log(`🛡️ [${process.server ? 'SERVER' : 'CLIENT'}] Sessione sicura caricata.`);
+                debugLog(`🛡️ [${import.meta.server ? 'SERVER' : 'CLIENT'}] Sessione sicura caricata.`);
 
             } else {
-                console.log(`🔒 [${process.server ? 'SERVER' : 'CLIENT'}] Nessuna sessione sicura trovata.`);
+                debugLog(`🔒 [${import.meta.server ? 'SERVER' : 'CLIENT'}] Nessuna sessione sicura trovata.`);
             }
 
             /*
@@ -160,7 +160,7 @@ export const useUserStore = defineStore('user', {
             
             if (!actualCookie && this.auth) {
                 // Caso: Il cookie è sparito ma lo store ha ancora i vecchi dati
-                console.log('🧹 Pulizia sessione: Cookie non trovato, resetto auth.');
+                debugLog('🧹 Pulizia sessione: Cookie non trovato, resetto auth.');
                 this.auth = null;
             } else if (actualCookie) {
                 // Caso: Il cookie esiste, aggiorniamo lo store per sicurezza
@@ -171,14 +171,14 @@ export const useUserStore = defineStore('user', {
             /*
             if (import.meta.client && loggedIn.value) {
                 try {
-                    console.log(`[STORE INIT] ⏳ Invoco /api/auth/refresh per estendere il cookie...`);
+                    debugLog(`[STORE INIT] ⏳ Invoco /api/auth/refresh per estendere il cookie...`);
 
                     // Chiamiamo il nostro endpoint POST personalizzato
                     const response = await $fetch('/api/api/auth/refresh', { method: 'POST' })
 
                     if (response.success && response.user) {
                         this.auth = response.user
-                        console.log(`[STORE INIT] ✅ Cookie esteso con successo. Nuovo updatedAt:`, this.auth.updatedAt);
+                        debugLog(`[STORE INIT] ✅ Cookie esteso con successo. Nuovo updatedAt:`, this.auth.updatedAt);
                     }
                 } catch (err) {
                     console.error("⚠️ Errore durante il refresh della sessione:", err)
@@ -188,8 +188,8 @@ export const useUserStore = defineStore('user', {
             // Il localStorage esiste SOLO sul browser. Isolarlo qui previene gli errori di Hydration Mismatch.
             if (import.meta.client) this.mergeLocalStorage()
             this.isInitialized = true
-            console.log('📦 Store idratato con successo')
-            console.log(`[STORE INIT] 🏁 Fine inizializzazione. Sessione: ${this.auth ? 'presente' : 'assente'}`);
+            debugLog('📦 Store idratato con successo')
+            debugLog(`[STORE INIT] 🏁 Fine inizializzazione. Sessione: ${this.auth ? 'presente' : 'assente'}`);
         },
 
         /**
@@ -199,7 +199,7 @@ export const useUserStore = defineStore('user', {
         mergeLocalStorage() {
             localStorageLoaded = true
             const saved = localStorage.getItem('user_data')
-            console.log(`[STORE INIT] 📦 Dati trovati in localStorage:`, !!saved);
+            debugLog(`[STORE INIT] 📦 Dati trovati in localStorage:`, !!saved);
             if (!saved) return
             try {
                 const parsed = JSON.parse(saved)
@@ -214,7 +214,7 @@ export const useUserStore = defineStore('user', {
                 this.fcmToken = parsed.fcmToken || this.fcmToken || null
                 this.fcmSynced = { ...(parsed.fcmSynced || {}), ...(this.fcmSynced || {}) }
                 this.lastVisitedAsd = this.lastVisitedAsd || parsed.lastVisitedAsd || null
-                console.log('📦 Store idratato e unito:', { slugs: this.followedAsds })
+                debugLog('📦 Store idratato e unito:', { slugs: this.followedAsds })
             } catch (e) {
                 console.error("Errore parsing localStorage", e);
             }
@@ -222,7 +222,7 @@ export const useUserStore = defineStore('user', {
 
         // Salva lo stato attuale nel localStorage
         saveToLocal() {
-            if (process.server || !this.isInitialized) return
+            if (import.meta.server || !this.isInitialized) return
             const dataToSave = {
                 identities: this.identities,
                 followedAsds: this.followedAsds,
@@ -231,7 +231,7 @@ export const useUserStore = defineStore('user', {
                 lastVisitedAsd: this.lastVisitedAsd
             }
             localStorage.setItem('user_data', JSON.stringify(dataToSave))
-            console.log('💾 Dati salvati nel LocalStorage:', { asd: dataToSave.followedAsds })
+            debugLog('💾 Dati salvati nel LocalStorage:', { asd: dataToSave.followedAsds })
         },
         /**
          * Registra l'interesse per una ASD e inizializza il profilo se nuovo

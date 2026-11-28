@@ -14,7 +14,7 @@ export default defineEventHandler(async (event) => {
 
   // Data scelta nel calendario ('YYYY-MM-DD'), altrimenti oggi; si usa il giorno, senza fusi orari
   const targetDay = target_date ? String(target_date).slice(0, 10) : targetDayFromToday(0)
-  console.log(`Eseguo rolling manuale per generatore ${id} fino a ${targetDay}`)
+  log.info(`Eseguo rolling manuale per generatore ${id} fino a ${targetDay}`)
   const result = await executeRolling(db, generator, targetDay)
 
   return {

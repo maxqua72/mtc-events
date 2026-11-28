@@ -78,8 +78,17 @@ export const createFakeDb = (data: Record<string, Doc[]>) => {
     collection: (name: string) => ({
       findOne: async (filter: Doc) => col(name).find(doc => matches(doc, filter)) || null,
       find: (filter: Doc = {}) => {
-        const rows = col(name).filter(doc => matches(doc, filter))
-        const cursor = { sort: () => cursor, project: () => cursor, toArray: async () => rows }
+        let rows = col(name).filter(doc => matches(doc, filter))
+        const cursor = {
+          sort: (spec: Record<string, number> = {}) => {
+            const keys = Object.entries(spec)
+            rows = [...rows].sort((a, b) => { for (const [k, dir] of keys) { const x = getPath(a, k), y = getPath(b, k); if (x < y) return -dir; if (x > y) return dir } return 0 })
+            return cursor
+          },
+          limit: (n: number) => { rows = rows.slice(0, n); return cursor },
+          project: () => cursor,
+          toArray: async () => rows
+        }
         return cursor
       },
       insertMany: async (docs: Doc[]) => {

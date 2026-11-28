@@ -84,8 +84,8 @@ export default defineEventHandler(async (event) => {
     //const normalizedEmail = (m.email || "").trim().toLowerCase()
 
     // DECRIPTAZIONE
-    let decryptedEmail = ''
-    let decryptedSurname = ''
+    let decryptedEmail: string
+    let decryptedSurname: string
     
     try {
       decryptedEmail = m.email ? decrypt(m.email).trim().toLowerCase() : ''

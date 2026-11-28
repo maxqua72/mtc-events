@@ -14,7 +14,7 @@ export const usePwaStore = defineStore('pwa', {
     // Getter per sapere se mostrare il tasto "Installa"
     canInstall: (state) => {
       // Se siamo già in modalità standalone (PWA aperta), non mostriamo nulla
-      if (process.server) return false
+      if (import.meta.server) return false
       if (state.isAlreadyStandalone) return false
       if (state.platform === 'ios') return true
       return !!state.deferredPrompt
@@ -23,7 +23,7 @@ export const usePwaStore = defineStore('pwa', {
 
   actions: {
     initPwaDetection() {
-      if (process.server) return
+      if (import.meta.server) return
 
       this.isAlreadyStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone
 
@@ -41,14 +41,14 @@ export const usePwaStore = defineStore('pwa', {
       window.addEventListener('beforeinstallprompt', (e) => {
         e.preventDefault()
         this.deferredPrompt = e
-        console.log('✅ Evento beforeinstallprompt intercettato')
+        debugLog('✅ Evento beforeinstallprompt intercettato')
       })
 
       // 3. Ascolto installazione avvenuta
       window.addEventListener('appinstalled', () => {
         this.deferredPrompt = null
         this.isInstalled = true
-        console.log('🎉 PWA installata con successo')
+        debugLog('🎉 PWA installata con successo')
       })*/
     },
 
