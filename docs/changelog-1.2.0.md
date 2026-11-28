@@ -17,7 +17,7 @@ Il piano completo e le priorità sono in `analisi-mtc-events.md` (sezioni 7 e 8)
 | 5 | rate-limit e token | `feat/1.2.0-rate-limit` | ✅ in `release/1.2.0` |
 | 6 | log-hygiene | `feat/1.2.0-log-hygiene` | ✅ in `release/1.2.0` |
 | 7 | input-validation | `feat/1.2.0-input-validation` | ✅ in `release/1.2.0` |
-| 8 | public-base-url ed email | — | da fare |
+| 8 | public-base-url ed email | `feat/1.2.0-public-base-url` | 🔄 in revisione |
 | 9 | uploads e header di sicurezza | — | da fare |
 | 10 | member-session | — | da fare |
 | 11 | blind-index email | — | da fare |
@@ -197,3 +197,25 @@ Restituiscono solo conteggi. Se sono tutti 0, nessun documento è bloccato.
 - Come manager: creare, modificare, pubblicare ed eliminare un evento; creare e modificare un generatore e lanciare il rolling manuale; creare e modificare un socio, rigenerarne il codice.
 - Come admin: modificare un'ASD, aggiungere, modificare e rimuovere un manager.
 - `curl -X PUT` su `/api/manager/<slug>/events/<id di un evento di un'altra ASD>` (con una sessione manager): 404.
+
+## 8 — Indirizzo pubblico dalla configurazione ed email sicure (1.2.0)
+
+- Nuovo `server/utils/public-url.ts`: `getPublicBaseUrl()` legge `PUBLIC_BASE_URL` **a runtime** (il `build.zip` si crea in locale, quindi non si può fissare al build). In produzione è obbligatorio: senza, le API che costruiscono link rispondono 503. Poi `joinUrl`, `emailSender` (dominio da `EMAIL_FROM_DOMAIN` o da `PUBLIC_BASE_URL`) ed `emailQuota` (`EMAIL_DAILY_LIMIT`, `EMAIL_MONTHLY_LIMIT`).
+- Inviti di manager e soci, immagine del QR e notifica di prova non usano più `getRequestHost`: prima un header `Host` falso faceva arrivare un'email vera, con il codice di accesso, contenente un link al sito di chi attacca.
+- Nuovo `server/utils/email-templates.ts`: HTML degli inviti con escaping di nomi, codici e link (prima un nome di ASD o di socio con tag HTML finiva così com'era nell'email). Oggetto su una riga, nome del mittente ripulito.
+- **Invito ai soci:** il destinatario era l'email **cifrata** del DB, quindi l'invio falliva (e l'elenco soci non mostrava mai «in coda»). Ora si usa l'email decifrata.
+- Il dominio di produzione non è più scritto nel codice. Il client Resend si crea al primo invio: l'app parte anche senza `RESEND_API_KEY`.
+- Nuovo plugin `server/plugins/config-check.ts`: all'avvio in produzione scrive nel log `[CONFIG] …` se mancano `PUBLIC_BASE_URL` o un `CRON_SECRET` valido (senza stamparne i valori).
+
+**Utenti:** stesse email di prima, con i link verso l'indirizzo configurato. I soci ricevono finalmente l'invito.
+
+**Compatibilità con i dati di produzione:** ✅ nessun dato modificato. ⚠️ **Nuova variabile obbligatoria in produzione:** `PUBLIC_BASE_URL` con l'indirizzo pubblico dell'app (lo stesso dominio verificato su Resend per i mittenti, oppure `EMAIL_FROM_DOMAIN`). Senza, inviti e notifica di prova rispondono 503. ⚠️ In `email_queue` possono esserci inviti a soci della 1.1.x con stato `failed` e destinatario cifrato: non vengono ritentati; basta reinviare l'invito dalla pagina soci. Per contarli, in sola lettura:
+
+```js
+use mtcevents
+db.email_queue.aggregate([{ $group: { _id: { type: "$type", status: "$status" }, n: { $sum: 1 } } }])
+```
+
+**Verifica:**
+- In sviluppo, con `RESEND_TEST_RECIPIENT`: inviare l'invito a un manager e a un socio; i link nell'email puntano a `PUBLIC_BASE_URL` (o a `http://localhost:3000`).
+- Avviare la build di produzione senza `PUBLIC_BASE_URL`: nel log compare `[CONFIG] PUBLIC_BASE_URL mancante`, e l'invio di un invito risponde 503.
