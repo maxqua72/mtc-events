@@ -3,7 +3,7 @@ export default defineEventHandler(async (event) => {
   const db = await getDb()
   
   // Cerchiamo l'associazione per slug
-  const asd = await db.collection('associations').findOne({ slug: slug })
+  const asd = await db.collection('associations').findOne({ slug: slug, ...ACTIVE_ASD })
 
   if (!asd) {
     throw createError({

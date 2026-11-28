@@ -28,6 +28,7 @@ export default defineEventHandler(async (event) => {
         icon_192_url: 1,
         icon_180_url: 1,
         created_at: 1,
+        archived_at: 1,
         has_members: 1,
         has_library: 1,
         // Mappiamo i dettagli degli utenti trovati
@@ -40,7 +41,10 @@ export default defineEventHandler(async (event) => {
         }
       }
     },
-    { $sort: { name: 1 } }
+    // prima le attive, poi le archiviate
+    { $addFields: { _archived: { $cond: [{ $ifNull: ['$archived_at', false] }, 1, 0] } } },
+    { $sort: { _archived: 1, name: 1 } },
+    { $project: { _archived: 0 } }
   ]).toArray()
 
   return associations
