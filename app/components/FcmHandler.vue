@@ -27,8 +27,9 @@ const syncToken = async () => {
   const currentUserEmail = managerEmail || memberEmail
 
   // Debug per capire cosa succede
+  const hasIdentity = !!currentUserEmail
   console.log('[FCM] Tentativo sync:', { 
-    email: currentUserEmail, 
+    hasIdentity, 
     pluginReady: !!fcm,
     asd: asdSlug,
     alreadySynced: lastSyncedSlug.value === asdSlug 
@@ -44,7 +45,6 @@ const syncToken = async () => {
   if (lastSyncedSlug.value !== asdSlug) {
     try {
       const token = await fcm.requestForToken()
-      console.log('[FCM] Token ricevuto dal plugin:', token)
       
       // syncToken viene chiamato sia da onMounted che dai watch, quindi è possibile che il token sia già stato sincronizzato per questa ASD.
       if (token && userStore.fcmToken !== token) {
@@ -60,7 +60,7 @@ const syncToken = async () => {
         
         userStore.setFcmToken(token)
         lastSyncedSlug.value = asdSlug
-        console.log(`[FCM] Token sincronizzato per ${currentUserEmail} su ASD: ${asdSlug}`)
+        console.log(`[FCM] Token sincronizzato su ASD: ${asdSlug}`)
       }
     } catch (err) {
       console.error('[FCM] Errore sincronizzazione:', err)

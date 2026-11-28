@@ -70,10 +70,6 @@ const asdSlug = computed(() => route.params.asd_slug)
 
 console.log(`[UI RENDER] 🖥️ Componente montato. IsAdmin: ${userStore.isAdmin}, IsManager per ${asdSlug.value}: ${userStore.isManager(asdSlug.value)}`);
 
-// Monitoriamo in tempo reale se il valore cambia di colpo causando il flicker
-watch(() => userStore.auth, (newAuth) => {
-  console.log(`[UI WATCH] 🔄 L'oggetto auth dello store è CAMBIATO! Nuovo valore:`, newAuth);
-}, { deep: true })
 
 const isAdmin = computed(() => {
   // Gestiamo sia il booleano che la stringa per sicurezza [cite: 2026-02-07]
