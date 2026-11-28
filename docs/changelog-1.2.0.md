@@ -16,7 +16,7 @@ Il piano completo e le priorità sono in `analisi-mtc-events.md` (sezioni 7 e 8)
 | 4 | public-api (proiezioni) | `feat/1.2.0-public-api` | ✅ in `release/1.2.0` |
 | 5 | rate-limit e token | `feat/1.2.0-rate-limit` | ✅ in `release/1.2.0` |
 | 6 | log-hygiene | `feat/1.2.0-log-hygiene` | ✅ in `release/1.2.0` |
-| 7 | input-validation | `feat/1.2.0-input-validation` | 🔄 in revisione |
+| 7 | input-validation | `feat/1.2.0-input-validation` | ✅ in `release/1.2.0` |
 | 8 | public-base-url ed email | — | da fare |
 | 9 | uploads e header di sicurezza | — | da fare |
 | 10 | member-session | — | da fare |
