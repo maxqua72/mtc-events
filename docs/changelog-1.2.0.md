@@ -22,7 +22,7 @@ Il piano completo e le priorità sono in `analisi-mtc-events.md` (sezioni 7 e 8)
 | 9 | uploads e header di sicurezza | `feat/1.2.0-uploads-headers` | ✅ in `release/1.2.0` |
 | 10 | member-session | `feat/1.2.0-member-session` | ✅ in `release/1.2.0` |
 | 11 | blind-index email | `feat/1.2.0-blind-index` | ✅ in `release/1.2.0` |
-| 12 | session-registry | `feat/1.2.0-session-registry` | 🔄 in revisione |
+| 12 | session-registry | `feat/1.2.0-session-registry` | ✅ in `release/1.2.0` |
 | 13 | rolling-fix | — | da fare |
 | 14 | email-queue | — | da fare |
 | 15 | asd-lifecycle | — | da fare |
