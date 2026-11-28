@@ -12,9 +12,10 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 404, statusMessage: 'Generatore non trovato.' })
   }
 
-  const targetDate = target_date ? new Date(target_date) : new Date()
-  console.log(`Eseguo rolling manuale per generatore ${id} fino a ${targetDate.toISOString()}`)
-  const result = await executeRolling(db, generator, targetDate)
+  // Data scelta nel calendario ('YYYY-MM-DD'), altrimenti oggi; si usa il giorno, senza fusi orari
+  const targetDay = target_date ? String(target_date).slice(0, 10) : targetDayFromToday(0)
+  console.log(`Eseguo rolling manuale per generatore ${id} fino a ${targetDay}`)
+  const result = await executeRolling(db, generator, targetDay)
 
   return {
     success: true,

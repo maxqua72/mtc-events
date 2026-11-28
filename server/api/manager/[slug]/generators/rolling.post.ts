@@ -30,13 +30,10 @@ export default defineEventHandler(async (event) => {
   let totalCreated = 0
 
   for (const gen of generators) {
-    // Definiamo il target: copriamo i giorni previsti (es. 30) a partire da oggi
-    const daysToCover = gen.recurrence?.rolling_days || 30
-    const targetDate = new Date()
-    targetDate.setDate(targetDate.getDate() + daysToCover)
-
-    // USIAMO LA UTILITY (che gestisce duplicati, date e aggiornamento matrice)
-    const result = await executeRolling(db, gen, targetDate)
+    // Rolling manuale di gruppo: subito (senza aspettare rolling_trigger_days),
+    // fino a oggi + rolling_days nel calendario dell'ASD; doppioni e date gestiti dalla utility
+    const daysToCover = Number(gen.recurrence?.rolling_days) || 30
+    const result = await executeRolling(db, gen, targetDayFromToday(daysToCover))
     totalCreated += result.count
   }
 
