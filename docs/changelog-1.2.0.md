@@ -13,7 +13,7 @@ Il piano completo e le priorità sono in `analisi-mtc-events.md` (sezioni 7 e 8)
 | 1 | Test automatici | `feat/1.2.0-test-setup` | ✅ in `release/1.2.0` |
 | 2 | Pulizia del codice legacy | `feat/1.2.0-cleanup-legacy` | ✅ in `release/1.2.0` |
 | 3 | auth-server (cron, 401 lato client) | `feat/1.2.0-auth-server` | ✅ in `release/1.2.0` |
-| 4 | public-api (proiezioni) | `feat/1.2.0-public-api` | 🔄 in revisione |
+| 4 | public-api (proiezioni) | `feat/1.2.0-public-api` | ✅ in `release/1.2.0` |
 | 5 | rate-limit e token | — | da fare |
 | 6 | log-hygiene | — | da fare |
 | 7 | input-validation | — | da fare |
