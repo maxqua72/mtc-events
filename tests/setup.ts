@@ -12,3 +12,8 @@ g.defineEventHandler = defineEventHandler
 // Versione semplificata di h3.getRequestURL: negli eventi finti dei test basta il path.
 // Come h3 (1.15), comprime gli slash iniziali ("//api/..." -> "/api/...").
 g.getRequestURL = (event: any) => new URL(event.path.replace(/^[/\\]+/g, '/'), 'http://localhost')
+
+// Filtro e controllo delle ASD archiviate (1.2.0), usati da molti handler pubblici
+import { ACTIVE_ASD, isAsdArchived } from '../server/utils/asd-lifecycle'
+g.ACTIVE_ASD = ACTIVE_ASD
+g.isAsdArchived = isAsdArchived

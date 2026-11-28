@@ -26,7 +26,7 @@ const matchValue = (actual: any, cond: any): boolean => {
   if (isOperatorObject(cond)) {
     return Object.entries(cond).every(([op, arg]: [string, any]) => {
       if (op === '$in') return arg.some((x: any) => same(actual, x))
-      if (op === '$ne') return !same(actual, arg)
+      if (op === '$ne') return arg === null ? actual !== null && actual !== undefined : !same(actual, arg)
       if (op === '$gt') return actual > arg
       if (op === '$gte') return actual >= arg
       if (op === '$lt') return actual < arg
@@ -35,6 +35,8 @@ const matchValue = (actual: any, cond: any): boolean => {
       throw new Error(`fake-db: operatore ${op} non supportato`)
     })
   }
+  // come MongoDB: { campo: null } trova anche i documenti senza il campo
+  if (cond === null) return actual === null || actual === undefined
   return same(actual, cond)
 }
 
