@@ -26,7 +26,7 @@ Il piano completo e le priorità sono in `analisi-mtc-events.md` (sezioni 7 e 8)
 | 13 | rolling-fix | `feat/1.2.0-rolling-fix` | ✅ in `release/1.2.0` |
 | 14 | email-queue | `feat/1.2.0-email-queue` | ✅ in `release/1.2.0` |
 | 15 | asd-lifecycle | `feat/1.2.0-asd-lifecycle` | ✅ in `release/1.2.0` |
-| 16 | fcm-sw | `feat/1.2.0-fcm-sw` | 🔄 in revisione |
+| 16 | fcm-sw | `feat/1.2.0-fcm-sw` | ✅ in `release/1.2.0` |
 | 17 | tooling | — | da fare |
 
 ---
