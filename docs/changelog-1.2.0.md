@@ -14,7 +14,7 @@ Il piano completo e le priorità sono in `analisi-mtc-events.md` (sezioni 7 e 8)
 | 2 | Pulizia del codice legacy | `feat/1.2.0-cleanup-legacy` | ✅ in `release/1.2.0` |
 | 3 | auth-server (cron, 401 lato client) | `feat/1.2.0-auth-server` | ✅ in `release/1.2.0` |
 | 4 | public-api (proiezioni) | `feat/1.2.0-public-api` | ✅ in `release/1.2.0` |
-| 5 | rate-limit e token | — | da fare |
+| 5 | rate-limit e token | `feat/1.2.0-rate-limit` | ✅ in `release/1.2.0` |
 | 6 | log-hygiene | — | da fare |
 | 7 | input-validation | — | da fare |
 | 8 | public-base-url ed email | — | da fare |
@@ -118,4 +118,32 @@ Restituiscono solo i **nomi** dei campi e quanti documenti li hanno, non i valor
 - Eventi (48): tutti i campi sono nella whitelist tranne `asd_slug` (22), `association_id`, `generator_id` (26), `status` (26), `created_at`, `updated_at`. Sono campi interni: nessuna pagina pubblica li legge dall'evento (`asd_slug` lo invia il form di creazione, `status` lo copia il generatore).
 - ASD (1): tutti nella whitelist tranne `created_at`, `updated_at` e `managers`. `managers` è un array salvato nel documento dell'ASD e in 1.1.1 esce da `GET /api/asd/{slug}` a chiunque. Il pannello admin non ne ha bisogno: lo ricostruisce da `GET /api/admin/associations`. Con la 1.2.0 non esce più.
 
+**Contenuto di `associations.managers` in produzione:** l'elenco contiene nome, cognome ed email di 2 manager, non codici. In 1.1.1 sono visibili a chiunque da `GET /api/asd/{slug}`; con la 1.2.0 non escono più. Scelto di non fare un hotfix.
+
 **Verifica:** `curl http://localhost:3000/api/asd/<slug>` e `/api/asd/<slug>/events`: nessun `association_id`, `created_at` o campo interno; le pagine `/<slug>/events` e `/<slug>/events/<id>` mostrano titolo, data, luogo, contatti e immagine come prima.
+
+## 5 — Limiti ai tentativi, codici e password (1.2.0)
+
+- Nuovo `server/utils/rate-limit.ts`: conta solo i tentativi **falliti** e, oltre il limite, risponde 429 con `Retry-After`. Lo usano login e cambio password (per IP + username, per IP, per username) e `verify-token` e `join` (per IP e per ASD). Contatori in MongoDB, collezione `rate_limits`, con indice TTL. Limiti e dettagli in [accessi-e-autorizzazioni.md](accessi-e-autorizzazioni.md#limiti-ai-tentativi-120).
+- IP del client dal socket; da `X-Forwarded-For` solo con la nuova variabile `TRUST_PROXY_HOPS`.
+- Codici con `crypto.randomInt`: soci nuovi a 6 caratteri su 32 simboli (circa 64 volte più combinazioni), manager a 9 caratteri come prima ma senza `Math.random`; anche il numero di tessera di default.
+- Nuovo `server/utils/credentials.ts`: verifica della password, policy (8–128 caratteri, diversa dalla attuale), sessione aperta dopo il cambio password. Niente più `temp_token` fisso nel login con password provvisoria.
+- Username, password e codici devono essere stringhe: `{"$ne": null}` dà 400 (in `join` un ID non valido dà 400 invece di 500).
+- `/<slug>/join`: il cambio password obbligatorio ora funziona (chiamava `userStore.setAuth`, che non esiste più). Le pagine di login e join mostrano il messaggio del 429.
+
+**Utenti:** nessuno viene disconnesso e nessun codice viene invalidato. Il campo del codice socio resta a 6 caselle; i codici nuovi possono contenere lettere oltre A–F. Chi sbaglia troppe volte aspetta al massimo 15 minuti (un'ora per il limite per ASD).
+
+**Compatibilità con i dati di produzione:** ✅ nessun dato esistente viene modificato e non servono migrazioni. Al primo tentativo fallito il server crea la collezione `rate_limits` e il suo indice TTL. ⚠️ Prima del rilascio va chiarito come arrivano le richieste in produzione:
+- l'app riceve le connessioni direttamente: non serve altro;
+- c'è un proxy davanti (nginx, IIS, Apache, un bilanciatore): impostare `TRUST_PROXY_HOPS` con il numero di proxy (di solito `1`), altrimenti tutti i client condividono gli stessi limiti per IP e pochi errori bloccano tutti per 15 minuti. Il log avvisa con `[RATE-LIMIT] Richieste da un proxy locale`.
+
+**Produzione:** l'app è dietro nginx, che smista il traffico per sottodominio. Prima del rilascio:
+1. impostare `TRUST_PROXY_HOPS=1` nell'ambiente di mtc-events;
+2. controllare che il blocco `location` di nginx per mtc-events contenga `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;` (oppure `$remote_addr`). Se nginx non imposta l'header, con `TRUST_PROXY_HOPS=1` il server userebbe il valore scritto dal client, che si può falsificare.
+
+Nota sui cron: dietro nginx sulla stessa macchina ogni richiesta arriva dall'indirizzo locale, quindi il controllo «solo dalla stessa macchina» di `/api/cron/rolling` non distingue più le chiamate esterne. La protezione resta `CRON_SECRET`. Si può bloccare `/api/cron/` in nginx oppure rafforzare il controllo in un intervento successivo.
+
+**Verifica:**
+- `/<slug>/join` con 11 codici sbagliati di fila: l'undicesimo mostra «Troppi tentativi. Riprova tra 15 minuti.». Per ripartire: `db.rate_limits.deleteMany({})`.
+- Utente con `must_change_password: true`: da `/<slug>/join` → «Hai le credenziali di accesso?» → nuova password → si resta connessi.
+- Un socio e un manager creati o rigenerati dopo il rilascio ricevono codici sull'alfabeto leggibile; i vecchi codici funzionano ancora.

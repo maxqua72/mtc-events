@@ -50,6 +50,7 @@ Si mettono in `.env` (o `.env.local`), nella root del progetto. Il file non va m
 | `ENCRYPTION_KEY` | sì | **Esattamente 32 caratteri.** Cifra email e cognomi dei soci (AES-256-GCM). Senza questa variabile il server non parte. |
 | `NUXT_SESSION_PASSWORD` | sì | Almeno 32 caratteri. Sigilla il cookie di sessione `nuxt-session`. |
 | `CRON_SECRET` | sì | Segreto che protegge gli endpoint `/api/cron/*`. |
+| `TRUST_PROXY_HOPS` | se c'è un proxy | **1.2.0.** Numero di proxy fidati davanti all'app (nginx, IIS, Apache...), di solito `1`. Serve ai limiti sui tentativi per riconoscere l'IP dei client da `X-Forwarded-For`. Senza proxy non va impostata: un valore sbagliato permette di falsificare l'IP. Vedi [accessi-e-autorizzazioni.md](accessi-e-autorizzazioni.md#limiti-ai-tentativi-120). |
 | `RESEND_API_KEY` | per le email | Chiave API di Resend. |
 | `RESEND_TEST_RECIPIENT` | in sviluppo | Fuori produzione **tutte** le email vengono deviate su questo indirizzo. |
 | `FIREBASE_SERVICE_ACCOUNT` | per le push | JSON del service account Firebase, su una sola riga. |
@@ -142,8 +143,8 @@ db.users.insertOne({
 })
 ```
 
-> **Perché `must_change_password: false`.** Il flusso di cambio password obbligatorio oggi è rotto: in `join.vue`, `confirmPasswordChange` chiama `userStore.setAuth`, che non esiste.
-> La password cambia, ma l'utente vede un errore e non ottiene una sessione. Si sistema nella 1.2.0.
+> **Perché `must_change_password: false`.** In 1.1.x il cambio password obbligatorio è rotto: in `join.vue`, `confirmPasswordChange` chiama `userStore.setAuth`, che non esiste, e il server non apre una sessione dopo il cambio.
+> La password cambia, ma l'utente vede un errore e non resta connesso. Dalla 1.2.0 funziona sia da `/login` sia da `/<slug>/join`, e si può usare `must_change_password: true` con una password provvisoria (la nuova deve avere almeno 8 caratteri).
 
 ### 1.4 Reimpostare la password più avanti
 
@@ -264,7 +265,7 @@ db.email_queue.find({ type: "manager_invite" }).sort({ created_at: -1 }).limit(1
 db.managers.find({}, { user_id: 1, association_id: 1, manager_token: 1 })
 ```
 
-> In produzione il mittente è `"<nome ASD>" <sistema@events.mindthecheck.com>`: il dominio deve essere verificato su Resend.
+> In produzione il mittente è `"<nome ASD>" <sistema@<dominio di produzione>>` (oggi scritto nel codice di `send-invite`): il dominio deve essere verificato su Resend. Dalla 1.2.0 andrà nella configurazione (intervento `public-base-url`).
 > I limiti di invio sono fissati nel codice, a 90 email al giorno e 2800 al mese (`server/utils/email-engine.ts`). Oltre questi limiti le email restano in coda per il giorno o il mese successivo.
 
 ---
@@ -386,7 +387,8 @@ Tutti questi problemi sono documentati nell'analisi. Quelli ancora aperti verran
 | `/<slug>/join` risponde 404 con il database vuoto | Su 1.1.x il login dell'admin è solo nella pagina `join` di un'ASD: vedi il passo 2. Dalla 1.2.0 usa `/login`. |
 | Login con errore «Errore di connessione», e nel log del server `Command find requires authentication` | MongoDB ha l'autenticazione attiva, ma `MONGODB_URI` non contiene utente e password: usa `mongodb://utente:password@host:27017/?authSource=admin`. |
 | Errore all'attivazione di un manager o di un socio | Mancano i documenti legali attivi: vedi il passo 4. |
-| Dopo il cambio password obbligatorio, da `/<slug>/join`, non si resta connessi | Il server non apre una sessione dopo `update-password`: vedi il passo 1.3. Da `/login` (1.2.0) funziona. |
+| Dopo il cambio password obbligatorio, da `/<slug>/join`, non si resta connessi | Solo in 1.1.x: vedi il passo 1.3. Risolto nella 1.2.0. |
+| «Troppi tentativi. Riprova tra N minuti.» (429) al login o con un codice | Troppi errori dallo stesso IP (1.2.0). Si aspetta, oppure si azzerano i contatori con `db.rate_limits.deleteMany({})`. Se capita a tutti insieme, l'app è dietro un proxy e manca `TRUST_PROXY_HOPS`: vedi il passo 0. |
 | Il socio perde la tessera quando riapre l'app | `verify-token` salva l'email mascherata e `sync-status` non trova più il socio. |
 | Le push ai soci non arrivano | Stessa causa: il token FCM viene inviato insieme all'email mascherata. |
 | `/<slug>/auth` e `/<slug>/membership` rispondono 404 | Pagine legacy rimosse in 1.2.0 (`cleanup-legacy`): il socio entra solo da `/<slug>/join`. In produzione (1.1.1) esistono ancora ma non vanno usate, come il vecchio `/login`. |
@@ -395,4 +397,4 @@ Tutti questi problemi sono documentati nell'analisi. Quelli ancora aperti verran
 | `/api/cron/rolling` risponde 403 anche con il segreto giusto | La chiamata non arriva dalla stessa macchina (ad esempio passa da un proxy remoto): vedi il passo 8. |
 | Durante il lavoro nel pannello si finisce su `/login` o su «Permesso negato» | Comportamento voluto (1.2.0): un'API ha risposto 401 (sessione non più valida) o 403 (permesso revocato). Vedi [accessi-e-autorizzazioni.md](accessi-e-autorizzazioni.md). |
 | Il server stampa email e sessioni nei log | Log di debug da eliminare: non condividere i log. |
-| Le API admin e manager rispondono 401/403 | Comportamento corretto dalla 1.1.1: serve una sessione con il ruolo giusto, vedi [accessi-e-autorizzazioni.md](accessi-e-autorizzazioni.md). Restano altri punti aperti (rate limit, validazione dei dati): **non esporre un'istanza di test su Internet.** |
+| Le API admin e manager rispondono 401/403 | Comportamento corretto dalla 1.1.1: serve una sessione con il ruolo giusto, vedi [accessi-e-autorizzazioni.md](accessi-e-autorizzazioni.md). Restano altri punti aperti (validazione dei dati, upload): **non esporre un'istanza di test su Internet.** |

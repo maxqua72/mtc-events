@@ -1,60 +1,63 @@
-import { scryptSync, randomBytes, timingSafeEqual } from 'node:crypto';
+import { randomBytes, scryptSync } from 'node:crypto';
 
+// Cambio password con la password attuale (anche quella provvisoria del primo accesso).
+// Non richiede una sessione: chi la cambia dimostra di conoscere la password attuale.
+// Ha gli stessi limiti di tentativi del login e, se riesce, apre la sessione.
 export default defineEventHandler(async (event) => {
-  const { username, oldPassword, newPassword } = await readBody(event);
+  const body = await readBody(event);
+  const username = body?.username;
+  const oldPassword = body?.oldPassword;
+  const newPassword = body?.newPassword;
+
+  if (typeof username !== 'string' || typeof oldPassword !== 'string' || !username.trim() || !oldPassword) {
+    throw createError({ statusCode: 400, statusMessage: 'Dati incompleti.' });
+  }
+
+  const policyError = passwordPolicyError(newPassword, oldPassword);
+  if (policyError) {
+    throw createError({ statusCode: 400, statusMessage: policyError });
+  }
+
+  const limits = RATE_LIMITS.credentials(getClientIp(event), username);
   const db = await getDb();
 
-  // 1. Recupero l'utente
-  const user = await db.collection('users').findOne({ 
-    "credentials.username": username 
+  const user = await withRateLimit(event, limits, async () => {
+    // 1. Recupero l'utente
+    const found = await db.collection('users').findOne({
+      "credentials.username": username
+    });
+
+    // Stessa risposta per utente inesistente e password sbagliata: non si scopre chi esiste
+    if (!found || !found.credentials || !verifyStoredPassword(oldPassword, found.credentials)) {
+      throw createError({
+        statusCode: 401,
+        statusMessage: 'La password attuale non è corretta.'
+      });
+    }
+    return found;
   });
 
-  if (!user || !user.credentials) {
-    throw createError({ 
-      statusCode: 404, 
-      statusMessage: 'Utente non trovato.' 
-    });
-  }
-
-  // 2. Verifica della password attuale (vecchia o provvisoria)
-  const { password_hash, salt } = user.credentials;
-  const verifyHash = scryptSync(oldPassword, salt, 64).toString('hex');
-
-  const isMatch = timingSafeEqual(
-    Buffer.from(password_hash, 'hex'),
-    Buffer.from(verifyHash, 'hex')
-  );
-
-  if (!isMatch) {
-    throw createError({ 
-      statusCode: 401, 
-      statusMessage: 'La password attuale non è corretta.' 
-    });
-  }
+  await resetRateLimit(limits.slice(0, 1));
 
   // 3. Generazione nuovi dati di sicurezza (Nuovo Salt + Nuovo Hash)
   const newSalt = randomBytes(16).toString('hex');
-  const newHash = scryptSync(newPassword, newSalt, 64).toString('hex');
+  const newHash = scryptSync(newPassword as string, newSalt, 64).toString('hex');
 
   // 4. Aggiornamento sul database
   await db.collection('users').updateOne(
     { _id: user._id },
-    { 
-      $set: { 
+    {
+      $set: {
         "credentials.password_hash": newHash,
         "credentials.salt": newSalt,
         "must_change_password": false,
         "updated_at": new Date()
-      } 
+      }
     }
   );
 
-  // 5. Restituiamo i permessi per il login automatico dopo il cambio
-  const permissions = {
-    is_admin: user.is_admin || false,
-    email: user.email,
-    managed_asds: user.managed_asds || []
-  };
+  // 5. Sessione aperta subito: il frontend non deve rifare il login
+  const permissions = await createCredentialsSession(event, user);
 
   return {
     success: true,

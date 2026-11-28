@@ -411,7 +411,7 @@ const confirmActivation = async () => {
 
     } catch (e) {
         status.value = 'legal'
-        errorMessage.value = "Errore durante l'attivazione. Riprova."
+        errorMessage.value = e?.statusCode === 429 ? e.statusMessage : "Errore durante l'attivazione. Riprova."
     }
 }
 
@@ -445,7 +445,7 @@ const handleAdminLogin = async () => {
         setTimeout(() => skipToEvents(), 1500)
     } catch (e) {
         status.value = 'input'
-        errorMessage.value = 'Credenziali non valide.'
+        errorMessage.value = e?.statusCode === 429 ? e.statusMessage : 'Credenziali non valide.'
     }
 }
 
@@ -481,7 +481,8 @@ const confirmPasswordChange = async () => {
         })
 
         // Se il cambio va a buon fine, salviamo i permessi e procediamo
-        userStore.setAuth(response.permissions)
+        // Il server ha già aperto la sessione: lo store la rilegge
+        await userStore.setAdminAuth(response.permissions)
         memberData.value = { name: 'Amministratore', role: 'ADMIN' }
         status.value = 'success'
 

@@ -67,7 +67,7 @@ const login = async (username, password) => {
     }
   } catch (e) {
     status.value = 'input'
-    errorMessage.value = e?.statusCode === 401
+    errorMessage.value = e?.statusCode === 429 ? e.statusMessage : e?.statusCode === 401
       ? 'Credenziali non valide.'
       : 'Errore di connessione. Riprova.'
   }

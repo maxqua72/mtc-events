@@ -73,14 +73,42 @@ Non escono, ad esempio: `association_id`, `generator_id`, `created_at`, `updated
 
 I contatti dell'evento (`contact_*`) sono pubblici per scelta: li inserisce il manager perché i visitatori possano contattare l'organizzazione.
 
+### Limiti ai tentativi (1.2.0)
+
+File: `server/utils/rate-limit.ts`. Si contano **solo i tentativi falliti**: chi entra al primo colpo non consuma nulla. Superato il limite, l'API risponde **429** «Troppi tentativi. Riprova tra N minuti.» con l'header `Retry-After`, anche se il tentativo successivo sarebbe giusto. La finestra parte dal primo errore.
+
+| API | Errore che conta | Limiti |
+|---|---|---|
+| `POST /api/auth/login` e `PATCH /api/auth/update-password` (contatori condivisi) | 401 | 5 per IP + username in 15 minuti; 20 per IP in 15 minuti; 30 per username in un'ora |
+| `GET /api/asd/{slug}/verify-token` e `POST /api/asd/{slug}/join` (contatori condivisi) | 403 (`verify-token`), 401 (`join`) | 10 per IP in 15 minuti; 200 per ASD in un'ora |
+
+- Un login riuscito azzera il contatore IP + username.
+- Il limite per ASD frena chi prova codici da molti IP diversi. Il rovescio: superato quel limite, per il resto dell'ora nessun nuovo socio o manager di quell'ASD riesce a entrare con il codice. Chi è già entrato non è toccato.
+- I contatori stanno nella collezione `rate_limits` (`_id` = hash SHA-256 della chiave, quindi niente IP né username in chiaro; `count`; `expires_at`). L'indice TTL `expires_at_ttl` li cancella alla scadenza; il server lo crea da solo al primo uso. Valgono anche con più istanze e dopo un riavvio.
+- Per sbloccare subito qualcuno: `db.rate_limits.deleteMany({})` azzera tutti i contatori.
+
+**IP del client.** Di default si usa l'indirizzo della connessione: `X-Forwarded-For` si può falsificare e viene ignorato. Se davanti all'app c'è un proxy (nginx, IIS, Apache...), tutte le richieste arrivano dal suo indirizzo e i limiti per IP diventerebbero comuni a tutti. In quel caso va impostato `TRUST_PROXY_HOPS` (vedi [primo-avvio.md](primo-avvio.md#variabili-dambiente)): con `1` si usa l'ultimo valore di `X-Forwarded-For`, quello scritto dal proxy. Se il server riceve `X-Forwarded-For` da un indirizzo locale senza questa variabile, scrive un avviso nel log una volta sola.
+
+**Codici di accesso (1.2.0).** Generati con `crypto.randomInt` sull'alfabeto `23456789ABCDEFGHJKLMNPQRSTUVWXYZ` (niente 0, 1, I, O):
+
+| Codice | Formato | Combinazioni |
+|---|---|---|
+| Socio (`memberships.short_token`) | 6 caratteri, `ABC-DEF` | circa 1,07 miliardi (prima: 16,7 milioni, esadecimale) |
+| Manager (`managers.manager_token`) | 9 caratteri, `ABC-DEF-GHJ` | circa 3,5 × 10^13 (prima con `Math.random`) |
+
+I codici già emessi restano validi: valgono quelli nuovi creati o rigenerati dalla 1.2.0.
+
+**Password (1.2.0).**
+- `PATCH /api/auth/update-password` chiede la password attuale (anche quella provvisoria), non una sessione. La nuova password deve avere da 8 a 128 caratteri, non solo spazi, ed essere diversa dalla attuale. Se riesce, apre subito la sessione.
+- Il login con password provvisoria (`must_change_password`) non apre la sessione e non restituisce più il `temp_token` fisso.
+- Username e password devono essere stringhe: un oggetto come `{"$ne": null}` dà 400. Lo stesso vale per il codice in `verify-token` e `join`.
+
 ### Cosa NON è ancora protetto
 
 Da risolvere negli interventi successivi della 1.2.0 (vedi [changelog-1.2.0.md](changelog-1.2.0.md)):
 
 - un manager autenticato può agire su eventi, generatori o soci di **un'altra** ASD conoscendone l'ID (le query per ID non filtrano per `association_id`);
 - i body delle richieste non sono validati (mass assignment);
-- nessun rate limit su login, codici e cambio password;
-- `POST /api/auth/update-password` non richiede sessione;
 - `POST /api/asd/{slug}/join` registra nell'accettazione dei documenti legali l'IP letto da `X-Forwarded-For`, che il client può falsificare (dato informativo, non un controllo di accesso);
 - le API dei soci (`sync-status`, `sync-fcm-token`) lavorano per email e non per sessione.
 

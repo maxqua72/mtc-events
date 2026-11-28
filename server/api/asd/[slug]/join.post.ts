@@ -10,11 +10,17 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 500, statusMessage: 'Database non disponibile' });
   }
 
-  if (!id || !token || !legal_acceptance || !role || !token) {
+  // Solo stringhe: un oggetto ({"$ne": null}) diventerebbe un operatore Mongo
+  if (typeof id !== 'string' || typeof token !== 'string' || !token || token.length > 64
+      || !legal_acceptance || typeof legal_acceptance !== 'object'
+      || (role !== 'MANAGER' && role !== 'MEMBER')) {
     throw createError({
       statusCode: 400,
       statusMessage: 'Dati incompleti.',
     });
+  }
+  if (!ObjectId.isValid(id)) {
+    throw createError({ statusCode: 400, statusMessage: 'ID non valido.' });
   }
 
   // 1. Recuperiamo l'ASD per validare lo slug
@@ -51,24 +57,27 @@ export default defineEventHandler(async (event) => {
     accepted_at: new Date()
   };
 
-  const result = await db.collection(collectionName).findOneAndUpdate(
-    filter, // Il doppio controllo avviene qui
-    { 
-      $set: { 
-        //status: 'active', 
-        legal_acceptance: finalLegalData
-      } 
-    },
-    { returnDocument: 'after' }
-  );
+  // Coppie ID/codice sbagliate (401) contano come tentativi falliti: dopo troppi errori 429
+  const result = await withRateLimit(event, RATE_LIMITS.accessCode(getClientIp(event), String(asd_slug)), async () => {
+    const updated = await db.collection(collectionName).findOneAndUpdate(
+      filter, // Il doppio controllo avviene qui
+      {
+        $set: {
+          legal_acceptance: finalLegalData
+        }
+      },
+      { returnDocument: 'after' }
+    );
 
-  if (!result) {
-    // Se non troviamo il record, significa che la coppia ID/Token non è valida
-    throw createError({ 
-      statusCode: 401, 
-      statusMessage: 'Validazione fallita: ID o Token non corrispondono.' 
-    });
-  }
+    if (!updated) {
+      // Se non troviamo il record, significa che la coppia ID/Token non è valida
+      throw createError({
+        statusCode: 401,
+        statusMessage: 'Validazione fallita: ID o Token non corrispondono.'
+      });
+    }
+    return updated;
+  });
 
   // Risposta coerente con i dati del database[cite: 1, 3]
   return {
