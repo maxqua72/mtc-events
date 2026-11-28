@@ -14,7 +14,8 @@ export const getDb = async () => {
     console.log('Successfully connected to MongoDB')
     return db
   } catch (e) {
-    console.error('❌ Errore connessione DB:', e)
+    // Mai l'oggetto intero: può contenere l'URI con utente e password
+    console.error('❌ Errore connessione DB:', safeError(e))
     throw e
   }
 }

@@ -81,7 +81,7 @@ export const processEmailQueue = async (db: any, maxPriority = 2) => {
         type: mail.type || 'invite'
       });
     } catch (err: any) {
-      console.error(`Errore invio a ${mail.recipient}:`, err.message);
+      console.error(`[EMAIL] Errore invio ${mail._id}:`, safeError(err));
       await db.collection('email_queue').updateOne(
         { _id: mail._id }, 
         { $set: { status: 'failed', error: err.message }, $inc: { attempts: 1 } }

@@ -34,7 +34,6 @@ export default defineEventHandler(async (event) => {
   await resetRateLimit(limits.slice(0, 1));
 
   // 3. Controllo Password Provvisoria
-  console.log('Utente autenticato:', user.email, 'must_change_password:', user.must_change_password)
   if (user.must_change_password) {
     // Il frontend mostra il modulo "Cambio Password": la sessione nasce dopo il cambio
     // (PATCH /api/auth/update-password), che richiede di nuovo la password provvisoria.

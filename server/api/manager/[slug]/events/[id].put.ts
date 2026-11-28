@@ -25,7 +25,7 @@ export default defineEventHandler(async (event) => {
       try {
         await bucket.delete(oldFile._id)
       } catch (err) {
-        console.error("Errore eliminazione vecchio file orfano:", err)
+        console.error("Errore eliminazione vecchio file orfano:", safeError(err))
       }
     }
   }

@@ -28,7 +28,6 @@ export default defineEventHandler(async (event) => {
       throw createError({ statusCode: 404, statusMessage: 'Associazione non trovata' })
     }
 
-    console.log('ASD trovato:', asd.name, 'con ID:', asd._id)
 
 
     // ALGORITMO:
@@ -42,7 +41,6 @@ export default defineEventHandler(async (event) => {
     // 5. Se non troviamo nulla, restituiamo un errore di token non valido o scaduto
 
     if(normalizedToken.length !== 9) {
-      console.log('Token corto ricevuto, cerchiamo nella collezione memberships con:', { longTokenSearch, normalizedToken })
       
       // 2. Cerca la membership corrispondente al token e all'ASD
       // --- TENTATIVO A: SOCIO (Memberships) ---
@@ -78,7 +76,6 @@ export default defineEventHandler(async (event) => {
         }
       }
     } else {
-      console.log('Token 9 caratteri ricevuto, cerchiamo nella collezione managers con:', { longTokenSearch, normalizedToken })
 
       // --- TENTATIVO B: MANAGER (Manager Token a 9 caratteri) ---
       // Cerchiamo il token nella collezione managers (assumendo che il campo sia 'manager_token')
@@ -87,7 +84,6 @@ export default defineEventHandler(async (event) => {
         manager_token: normalizedToken // Quello da 9 caratteri
       })
 
-      console.log('Manager entry trovata:', managerEntry)
 
       if (managerEntry) {
         // Se troviamo il token, dobbiamo recuperare i permessi completi tramite l'email dell'utente

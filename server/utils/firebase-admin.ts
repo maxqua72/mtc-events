@@ -15,7 +15,9 @@ if (!admin.apps.length) {
     })
     console.log('[FIREBASE ADMIN] ✅ Inizializzato correttamente')
   } catch (error) {
-    console.error('[FIREBASE ADMIN] ❌ Errore:', error)
+    // Né l'errore intero né il suo messaggio: un JSON non valido ne riporterebbe un pezzo (chiave privata)
+    const e = error as any
+    console.error(`[FIREBASE ADMIN] ❌ Inizializzazione fallita (${e?.code || e?.name || 'errore'}): controllare FIREBASE_SERVICE_ACCOUNT.`)
   }
 }
 export const fbMessaging = admin.messaging()
