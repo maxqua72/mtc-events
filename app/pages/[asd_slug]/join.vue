@@ -481,7 +481,8 @@ const confirmPasswordChange = async () => {
         })
 
         // Se il cambio va a buon fine, salviamo i permessi e procediamo
-        userStore.setAuth(response.permissions)
+        // Il server ha già aperto la sessione: lo store la rilegge
+        await userStore.setAdminAuth(response.permissions)
         memberData.value = { name: 'Amministratore', role: 'ADMIN' }
         status.value = 'success'
 
