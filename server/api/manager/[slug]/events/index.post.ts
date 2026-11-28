@@ -1,36 +1,18 @@
 // server/api/manager/[slug]/events/index.post.ts
-import { ObjectId } from 'mongodb'
 export default defineEventHandler(async (event) => {
+  const asd = await getManagedAsd(event)
+  const data = eventDataToDb(await validateBody(event, eventSchema))
   const db = await getDb()
-  const body = await readBody(event)
-  const slug = getRouterParam(event, 'slug')
 
-  // Recuperiamo l'ASD per avere l'association_id
-  const asd = await db.collection('associations').findOne({ slug })
-  if (!asd) throw createError({ statusCode: 404, message: 'ASD non trovata' })
+  if ('resource_id' in data) await assertResourceOfAsd(db, data.resource_id, asd)
 
-  // --- LOGICA DI CONVERSIONE ---
-  // Funzione utility per convertire stringhe ISO in oggetti Date validi
-  const toDate = (dateStr: string) => {
-    if (!dateStr) return null
-    // Aggiungendo T12:00:00, forziamo il parsing locale a mezzogiorno
-    const d = new Date(`${dateStr}T12:00:00`)
-    return isNaN(d.getTime()) ? null : d
-  }
-
-  
-  
-  const newEvent = {
-    ...body,
-    // Sovrascriviamo i campi stringa trasformandoli in oggetti Date
-    start_date: toDate(body.start_date),
-    end_date: toDate(body.end_date),
-    registration_time: toDate(body.registration_time),
-    association_id: new ObjectId(asd._id),
-    created_at: new Date(),
-    updated_at: new Date()
-  }
-
-  const result = await db.collection('events').insertOne(newEvent)
+  const now = new Date()
+  const result = await db.collection('events').insertOne({
+    ...data,
+    is_published: data.is_published ?? false,
+    association_id: asd._id,
+    created_at: now,
+    updated_at: now
+  })
   return { _id: result.insertedId }
 })
