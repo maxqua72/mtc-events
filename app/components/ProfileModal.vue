@@ -24,6 +24,20 @@
           </span>
         </div>
 
+        <!-- Notifiche push (1.2.0): il permesso si chiede con un tocco, obbligatorio su iPhone -->
+        <div class="py-2 border-b border-gray-50">
+          <div class="flex items-center justify-between">
+            <span class="text-[10px] font-black text-gray-400 uppercase">Notifiche</span>
+            <span v-if="pushState === 'on'" class="text-sm font-bold text-green-600">Attive</span>
+            <button v-else-if="pushState === 'off'" @click="enablePush" :disabled="pushBusy"
+              class="text-[10px] font-black uppercase tracking-widest bg-chess-dark text-chess-gold px-3 py-2 rounded-lg disabled:opacity-50">
+              <Icon name="fa6-solid:bell" /> {{ pushBusy ? 'Attendi…' : 'Attiva notifiche' }}
+            </button>
+            <span v-else class="text-sm font-bold text-gray-400">Non disponibili</span>
+          </div>
+          <p v-if="pushHint" class="text-[11px] text-gray-500 mt-2 leading-snug">{{ pushHint }}</p>
+        </div>
+
         <div class="mt-6 pt-6 border-t-2 border-dashed border-gray-100">
           <label class="text-[10px] font-black text-chess-chocolate uppercase tracking-widest block mb-3 text-center">
             Hai un nuovo codice di accesso?
@@ -55,6 +69,44 @@ const props = defineProps({
 })
 
 defineEmits(['close'])
+
+// --- Notifiche push ---
+const userStore = useUserStore()
+const { syncFcmToken, notificationPermission } = useFcmSync()
+const permission = ref('default')
+const pushBusy = ref(false)
+const pushHint = ref('')
+
+const isIos = () => typeof navigator !== 'undefined' && /iphone|ipad|ipod/i.test(navigator.userAgent)
+
+onMounted(() => {
+  permission.value = notificationPermission()
+  if (permission.value === 'unsupported') {
+    pushHint.value = isIos()
+      ? 'Su iPhone le notifiche arrivano solo con l\'app installata sulla schermata Home (Condividi → Aggiungi alla schermata Home), aperta da lì.'
+      : 'Questo browser non supporta le notifiche.'
+  } else if (permission.value === 'denied') {
+    pushHint.value = 'Le notifiche sono bloccate: riattivale dalle impostazioni del browser o del telefono per questo sito.'
+  }
+})
+
+// 'on' se il dispositivo è già registrato per questa ASD, 'off' se si può attivare, altrimenti 'na'
+const pushState = computed(() => {
+  if (permission.value === 'unsupported' || permission.value === 'denied') return 'na'
+  if (permission.value === 'granted' && userStore.fcmSynced?.[props.asdSlug]) return 'on'
+  return 'off'
+})
+
+const enablePush = async () => {
+  pushBusy.value = true
+  pushHint.value = ''
+  const result = await syncFcmToken(props.asdSlug, { prompt: true })
+  permission.value = notificationPermission()
+  pushBusy.value = false
+  if (result === 'denied') pushHint.value = 'Hai negato il permesso: per riattivarle usa le impostazioni del browser o del telefono.'
+  else if (result === 'error') pushHint.value = 'Non è stato possibile attivare le notifiche. Riprova più tardi.'
+  else if (result === 'no-identity') pushHint.value = 'Le notifiche sono per soci e manager: inserisci prima il tuo codice.'
+}
 
 const roleLabel = computed(() => {
   if (props.user.role === 'ADMIN') return 'Amministratore Globale'

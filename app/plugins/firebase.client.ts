@@ -35,10 +35,19 @@ export default defineNuxtPlugin((nuxtApp) => {
   // 2. Ottieni l'istanza di Messaging (solo se siamo nel browser)
   const messaging = typeof window !== 'undefined' ? getMessaging(app) : null
 
-  // Funzione per richiedere il token
-  const requestForToken = async () => {
-    if (!messaging) return null
-    
+  /**
+   * Token del dispositivo per le notifiche push.
+   * Il permesso si chiede SOLO con prompt: true, cioè dopo un tocco dell'utente (pulsante
+   * "Attiva notifiche"): su iPhone una richiesta senza tocco viene rifiutata, e i browser
+   * penalizzano i siti che la fanno all'apertura. Senza permesso già concesso restituisce null.
+   */
+  const requestForToken = async ({ prompt = false }: { prompt?: boolean } = {}) => {
+    if (!messaging || typeof Notification === 'undefined') return null
+    if (Notification.permission !== 'granted') {
+      if (!prompt || Notification.permission === 'denied') return null
+      if (await Notification.requestPermission() !== 'granted') return null
+    }
+
     try {
       // 1. Registriamo manualmente la tua route dinamica
       // Usiamo un flag per evitare registrazioni multiple se vuoi, 

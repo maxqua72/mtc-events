@@ -16,6 +16,8 @@ export const useUserStore = defineStore('user', {
         followedAsds: [],
         // Token FCM per le notifiche
         fcmToken: null,
+        // Token push registrato per ciascuna ASD: { [slug]: token } (1.2.0, prima solo per la prima ASD)
+        fcmSynced: {},
         isNotificationSupported: false,
         //auth: useCookie('user_auth').value || null, // Per Admin e Manager (UC1) - { email, is_admin, managed_asds }
         // RIMOSSO: auth: useCookie('user_auth').value
@@ -210,6 +212,7 @@ export const useUserStore = defineStore('user', {
                 this.identities = merged
                 this.followedAsds = [...new Set([...(this.followedAsds || []), ...(parsed.followedAsds || [])])]
                 this.fcmToken = parsed.fcmToken || this.fcmToken || null
+                this.fcmSynced = { ...(parsed.fcmSynced || {}), ...(this.fcmSynced || {}) }
                 this.lastVisitedAsd = this.lastVisitedAsd || parsed.lastVisitedAsd || null
                 console.log('📦 Store idratato e unito:', { slugs: this.followedAsds })
             } catch (e) {
@@ -224,6 +227,7 @@ export const useUserStore = defineStore('user', {
                 identities: this.identities,
                 followedAsds: this.followedAsds,
                 fcmToken: this.fcmToken,
+                fcmSynced: this.fcmSynced,
                 lastVisitedAsd: this.lastVisitedAsd
             }
             localStorage.setItem('user_data', JSON.stringify(dataToSave))
@@ -287,6 +291,13 @@ export const useUserStore = defineStore('user', {
 
         setFcmToken(token) {
             this.fcmToken = token
+        },
+
+        /** Segna il token come registrato sul server per questa ASD */
+        markFcmSynced(slug, token) {
+            this.fcmToken = token
+            this.fcmSynced = { ...(this.fcmSynced || {}), [slug]: token }
+            this.saveToLocal()
         },
 
         async syncMembership(slug) {
