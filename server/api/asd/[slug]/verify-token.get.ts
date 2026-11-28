@@ -97,12 +97,14 @@ export default defineEventHandler(async (event) => {
         //const permissions = await $fetch('/api/auth/permissions', { query: { email: user.email } })
         const maskedEmail = maskEmail(user.email)
 
-        // Verifichiamo se l'utente è anche socio
-        const membership = await db.collection('memberships').findOne({
+        // Verifichiamo se l'utente è anche socio: ricerca per impronta dell'email (blind index),
+        // l'email cifrata non si può cercare. Se lo è, la tessera entra anche nella sessione.
+        const membership = user.email ? await db.collection('memberships').findOne({
           association_id: asd._id,
-          email: encrypt(user.email),
+          email_hash: emailBlindIndex(user.email),
           status: 'active'
-        })  
+        }) : null
+        if (membership) await setMemberSession(event, asd.slug, membership._id)
 
         // Restituiamo SOLO i dati sbloccati da QUESTO token
         const asdProfile = {
