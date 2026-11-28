@@ -73,7 +73,7 @@ export default defineEventHandler(async (event) => {
   const [foundEvents, foundMembers] = await Promise.all([eventsPromise, membersPromise])
 
   return {
-    events: foundEvents,
+    events: foundEvents.map(toPublicEvent),
     members: foundMembers
   }
 })

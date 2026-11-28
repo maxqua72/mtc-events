@@ -12,5 +12,6 @@ export default defineEventHandler(async (event) => {
     })
   }
 
-  return asd
+  // Solo i campi pubblici (server/utils/public-fields.ts)
+  return toPublicAsd(asd)
 })
