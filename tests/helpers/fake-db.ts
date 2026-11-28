@@ -1,7 +1,8 @@
 // tests/helpers/fake-db.ts
 // Database in memoria minimo per i test degli helper e degli handler.
-// Filtri supportati: uguaglianza, `$in`, `$ne`, chiavi annidate con il punto ("metadata.x").
-// Scritture: insertOne, updateOne/updateMany ($set, $setOnInsert, upsert), deleteOne.
+// Filtri supportati: uguaglianza, `$in`, `$ne`, `$gt`, `$or`, chiavi annidate con il punto ("metadata.x").
+// Scritture: insertOne, updateOne/updateMany ($set, $setOnInsert, $addToSet, upsert),
+// findOneAndUpdate (restituisce il documento aggiornato), deleteOne.
 // Gli ObjectId sono confrontati come stringhe esadecimali.
 import { ObjectId } from 'mongodb'
 
@@ -33,13 +34,20 @@ const matchValue = (actual: any, cond: any): boolean => {
   return same(actual, cond)
 }
 
-export const matches = (doc: Doc, filter: Doc) =>
-  Object.entries(filter).every(([key, value]) => matchValue(getPath(doc, key), value))
+export const matches = (doc: Doc, filter: Doc): boolean =>
+  Object.entries(filter).every(([key, value]) => key === '$or'
+    ? (value as Doc[]).some(sub => matches(doc, sub))
+    : matchValue(getPath(doc, key), value))
 
 export const createFakeDb = (data: Record<string, Doc[]>) => {
   const col = (name: string) => (data[name] ??= [])
   const applyUpdate = (doc: Doc, update: Doc, inserting: boolean) => {
     for (const [k, v] of Object.entries(update.$set || {})) setPath(doc, k, v)
+    for (const [k, v] of Object.entries(update.$addToSet || {})) {
+      const list = getPath(doc, k) ?? []
+      if (!list.some((x: any) => same(x, v))) list.push(v)
+      setPath(doc, k, list)
+    }
     if (inserting) for (const [k, v] of Object.entries(update.$setOnInsert || {})) setPath(doc, k, v)
   }
   return {
@@ -70,6 +78,12 @@ export const createFakeDb = (data: Record<string, Doc[]>) => {
           return { matchedCount: 0, modifiedCount: 0, upsertedId: created._id }
         }
         return { matchedCount: 0, modifiedCount: 0, upsertedId: null }
+      },
+      findOneAndUpdate: async (filter: Doc, update: Doc) => {
+        const doc = col(name).find(d => matches(d, filter))
+        if (!doc) return null
+        applyUpdate(doc, update, false)
+        return doc
       },
       updateMany: async (filter: Doc, update: Doc) => {
         const rows = col(name).filter(d => matches(d, filter))
