@@ -10,6 +10,7 @@ Il piano completo e le priorità sono in `analisi-mtc-events.md` (sezioni 7 e 8)
 | H | Autorizzazione lato server (hotfix) | `hotfix/1.1.1-auth` | ✅ in `main` (1.1.1) e in `release/1.2.0` |
 | H2 | Versione 1.1.1 | `hotfix/1.1.1-version` | ✅ in `main` e in `release/1.2.0` |
 | — | Login admin su `/login` | `feat/1.2.0-admin-login` | ✅ in `release/1.2.0` |
+| — | Link admin ai documenti legali | `feat/1.2.0-admin-legal-link` | ✅ in `release/1.2.0` |
 | 1 | Test automatici | `feat/1.2.0-test-setup` | ✅ in `release/1.2.0` |
 | 2 | Pulizia del codice legacy | `feat/1.2.0-cleanup-legacy` | ✅ in `release/1.2.0` |
 | 3 | auth-server (cron, 401 lato client) | `feat/1.2.0-auth-server` | ✅ in `release/1.2.0` |
@@ -257,3 +258,12 @@ db.email_queue.aggregate([{ $group: { _id: { type: "$type", status: "$status" },
 - In `/<slug>/join` inserire il codice di un socio, accettare i documenti, ricaricare la pagina: la tessera resta (profilo «socio verificato»).
 - Disattivare la tessera dal DB o dal pannello e ricaricare: l'app torna «Visitatore».
 - `curl -H "x-user-email: <email di un socio>" http://localhost:3000/api/asd/<slug>/sync-status`: `{ "active": false }`.
+
+## — Link admin ai documenti legali (1.2.0)
+
+- La pagina `/admin/legal` (pubblicazione di termini, privacy e cookie) non aveva un collegamento: si raggiungeva solo scrivendo l'indirizzo. Ora c'è la voce «Documenti legali» nella barra laterale dell'admin e un pulsante in cima a `/admin` (utile da mobile, dove la barra laterale non c'è).
+- La voce «Gestione ASD» resta evidenziata solo su `/admin`, non anche su `/admin/legal`.
+
+**Utenti:** solo l'admin vede le nuove voci. **Compatibilità con i dati di produzione:** ✅ nessun impatto.
+
+**Verifica:** entrare come admin, aprire `/admin` e cliccare «Documenti legali» dalla barra laterale e dal pulsante.

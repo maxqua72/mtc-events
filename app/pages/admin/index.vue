@@ -74,10 +74,17 @@ const closeEditModal = () => {
                 <h2 class="text-xl font-black text-chess-dark uppercase tracking-tight">Gestione Associazioni</h2>
                 <p class="text-xs text-gray-500 mt-1">Configura le ASD e assegna i MANAGER globali.</p>
             </div>
-            <button @click="openCreateModal"
-                class="bg-chess-dark text-chess-gold px-6 py-3 rounded-lg text-[11px] font-black uppercase tracking-widest hover:scale-105 transition-all shadow-lg flex items-center gap-2">
-                <Icon name="fa6-solid:plus" size="14" /> Nuova ASD
-            </button>
+            <div class="flex items-center gap-3">
+                <!-- Raggiungibile anche da mobile, dove la sidebar non c'è -->
+                <NuxtLink to="/admin/legal"
+                    class="border border-gray-300 text-chess-dark px-4 py-3 rounded-lg text-[11px] font-black uppercase tracking-widest hover:bg-gray-50 transition-all flex items-center gap-2">
+                    <Icon name="fa6-solid:file-contract" size="14" /> Documenti legali
+                </NuxtLink>
+                <button @click="openCreateModal"
+                    class="bg-chess-dark text-chess-gold px-6 py-3 rounded-lg text-[11px] font-black uppercase tracking-widest hover:scale-105 transition-all shadow-lg flex items-center gap-2">
+                    <Icon name="fa6-solid:plus" size="14" /> Nuova ASD
+                </button>
+            </div>
         </div>
 
         <div v-if="associations?.length > 0" class="grid grid-cols-1 xl:grid-cols-2 gap-6">
