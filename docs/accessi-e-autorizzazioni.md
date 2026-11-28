@@ -51,10 +51,27 @@ Dettagli:
 
 | API | Comportamento |
 |---|---|
-| `GET /api/events/{id}` | Evento pubblicato: a tutti. Bozza: solo a manager dell'ASD e admin, agli altri 404. ID non valido: 400. |
-| `GET /api/asd/{slug}/search` | Bozze e soci solo per manager dell'ASD e admin; i soci senza token. Testo cercato con escaping. ASD inesistente: 404. |
+| `GET /api/asd/{slug}` | Solo i campi pubblici dell'ASD (1.2.0). ASD inesistente: 404. |
+| `GET /api/asd/{slug}/events` | Solo eventi pubblicati non ancora finiti, con i soli campi pubblici (1.2.0). |
+| `GET /api/events/{id}` | Evento pubblicato: a tutti. Bozza: solo a manager dell'ASD e admin, agli altri 404. ID non valido: 400. Sempre con i soli campi pubblici (1.2.0), anche per i manager, che per modificare usano `/api/manager/{slug}/events/{id}`. |
+| `GET /api/asd/{slug}/search` | Bozze e soci solo per manager dell'ASD e admin; i soci senza token. Eventi con i soli campi pubblici (1.2.0). Testo cercato con escaping. ASD inesistente: 404. |
 | `GET /api/auth/permissions` | Solo per l'utente in sessione (401 altrimenti); `?email=` ignorato. |
 | `GET /api/admin/users/search` | Solo admin; restituisce id, email, nome, cognome. |
+
+### Campi pubblici (whitelist)
+
+ASD ed eventi vengono salvati con i campi inviati dal client, quindi possono contenere di tutto. Le API pubbliche restituiscono solo i campi elencati in `server/utils/public-fields.ts` (`toPublicAsd`, `toPublicEvent`); ogni altro campo resta nel DB.
+
+| Oggetto | Campi pubblici |
+|---|---|
+| ASD | `_id`, `name`, `slug`, `theme_color`, `logo_url`, `icon_180_url`, `icon_192_url`, `icon_512_url`, `has_members`, `has_library` |
+| Evento | `_id`, `title`, `description`, `category`, `circuit`, `is_published`, `start_date`, `end_date`, `start_time`, `end_time`, `registration_time`, `program`, `location`, `address`, `city`, `province`, `country`, `link_map`, `map_url`, `contact_name`, `contact_phone`, `contact_email`, `link_registration`, `link_flyer`, `registration_sections`, `image_url`, `resource_id` |
+
+Non escono, ad esempio: `association_id`, `generator_id`, `created_at`, `updated_at` e qualunque campo interno o copiato da un generatore.
+
+> **Se aggiungi un campo a un evento o a un'ASD che deve comparire nelle pagine pubbliche, aggiungilo alla whitelist**, altrimenti la pagina pubblica non lo riceve. Il test `tests/server/public-api.test.ts` verifica che non escano campi fuori elenco.
+
+I contatti dell'evento (`contact_*`) sono pubblici per scelta: li inserisce il manager perché i visitatori possano contattare l'organizzazione.
 
 ### Cosa NON è ancora protetto
 

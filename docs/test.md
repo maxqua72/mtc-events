@@ -35,6 +35,7 @@ tests/
     auth.test.ts            helper di autorizzazione (server/utils/auth.ts)
     auth-middleware.test.ts middleware server/middleware/auth.ts
     cron-auth.test.ts       protezione dei cron (server/utils/cron-auth.ts)
+    public-api.test.ts      campi pubblici di ASD ed eventi (server/utils/public-fields.ts e due handler)
     crypto-utils.test.ts    cifratura, mascheramento, hash password (server/utils/crypto-utils.ts)
   app/
     api-auth-errors.test.ts gestione client dei 401/403 (app/utils/api-auth-errors.ts)
@@ -60,9 +61,12 @@ Nitro rende **globali** alcune funzioni (auto-import): `getDb`, `getUserSession`
 | `auth-middleware.test.ts` (20 test) | Percorsi `/api/admin/**` e `/api/manager/{slug}/**` protetti, anche con slash doppi, maiuscole, caratteri codificati (`%61dmin`); percorsi pubblici non toccati (`/api/administrator`, `/api/managers`, API pubbliche); 400 su codifica non valida; propagazione degli errori. |
 | `cron-auth.test.ts` (14 test) | Segreto corretto; `bearer` minuscolo; 401 senza header, con segreto sbagliato, troncato, allungato o senza `Bearer`; 503 con `CRON_SECRET` mancante, vuoto o corto (anche `Bearer undefined`); indirizzo locale dal socket (`127.0.0.1`, `::1`, `::ffff:127.0.0.1`); `X-Forwarded-For` falsificato ignorato; in sviluppo conta solo l'ultimo valore dell'header. |
 | `api-auth-errors.test.ts` (7 test) | Solo 401/403 e solo API admin/manager; destinazione del 401 secondo la pagina (admin → `/login?redirect=`, manager → `/<slug>/join`); 403 → «Permesso negato»; URL assoluti, `Request`, slash doppi e maiuscole. |
+| `public-api.test.ts` (9 test) | `toPublicAsd`/`toPublicEvent` tengono solo i campi in whitelist; gli handler `GET /api/asd/{slug}` e `GET /api/events/{id}` non restituiscono campi riservati, nemmeno al manager che vede una bozza; 404 per ASD inesistente e bozza vista da altri; 400 per ID non valido. |
 | `crypto-utils.test.ts` (7 test) | encrypt/decrypt reversibili, IV casuale, formato `iv:tag:testo`, dati in chiaro passano invariati, dato manomesso rifiutato, mascheramento email/cognome, hash password compatibile con il login. |
 
-Totale: 65 test.
+Totale: 74 test.
+
+**Testare un handler di API.** Si importa il file (`import handler from '../../server/api/...'`) e lo si chiama con un evento finto: `await handler(fakeEvent('/percorso'))`. Le funzioni globali che usa (`getDb`, `getRouterParam`, `getSessionDbUser`, le funzioni di `server/utils`...) vanno simulate con `vi.stubGlobal`. Esempio: `tests/server/public-api.test.ts`.
 
 **Non coperto (ancora):** le singole API, le pagine Vue, il plugin client nel browser (verificato a mano), il flusso completo con un DB reale. Ogni intervento successivo aggiunge i test per il codice che modifica.
 
