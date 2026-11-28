@@ -225,7 +225,7 @@ Se l'accesso fallisce, controlla:
 
 I file sono già nel repository, in `public/legal/<tipo>/<tipo>_v1_0.pdf` e `.html`, per tutti e tre i tipi.
 
-1. Dal pannello admin apri la pagina **Legal**: `http://localhost:3000/admin/legal`.
+1. Dal pannello admin apri **Documenti legali** (voce della barra laterale o pulsante in cima a `/admin`, dalla 1.2.0), cioè `http://localhost:3000/admin/legal`.
 2. Sincronizza i tre documenti, `terms`, `privacy` e `cookies`, con versione `1.0`.
 3. Per ciascuno il server calcola l'hash SHA-256 del PDF, salva l'HTML in `legal_documents` e disattiva le versioni precedenti dello stesso tipo.
 

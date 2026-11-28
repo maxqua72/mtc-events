@@ -10,6 +10,7 @@ Il piano completo e le priorità sono in `analisi-mtc-events.md` (sezioni 7 e 8)
 | H | Autorizzazione lato server (hotfix) | `hotfix/1.1.1-auth` | ✅ in `main` (1.1.1) e in `release/1.2.0` |
 | H2 | Versione 1.1.1 | `hotfix/1.1.1-version` | ✅ in `main` e in `release/1.2.0` |
 | — | Login admin su `/login` | `feat/1.2.0-admin-login` | ✅ in `release/1.2.0` |
+| — | Link admin ai documenti legali | `feat/1.2.0-admin-legal-link` | 🔄 in revisione |
 | 1 | Test automatici | `feat/1.2.0-test-setup` | ✅ in `release/1.2.0` |
 | 2 | Pulizia del codice legacy | `feat/1.2.0-cleanup-legacy` | ✅ in `release/1.2.0` |
 | 3 | auth-server (cron, 401 lato client) | `feat/1.2.0-auth-server` | ✅ in `release/1.2.0` |
@@ -240,3 +241,12 @@ db.email_queue.aggregate([{ $group: { _id: { type: "$type", status: "$status" },
 - Da `/<slug>/manager/resources` caricare un PNG e un PDF (ok) e un file di testo rinominato `.png` (rifiutato).
 - `curl -I http://localhost:3000/<slug>/events`: header `x-content-type-options`, `x-frame-options`, `content-security-policy-report-only`.
 - `curl -X POST -H "Origin: https://altro.example" http://localhost:3000/api/auth/login`: 403.
+
+## — Link admin ai documenti legali (1.2.0)
+
+- La pagina `/admin/legal` (pubblicazione di termini, privacy e cookie) non aveva un collegamento: si raggiungeva solo scrivendo l'indirizzo. Ora c'è la voce «Documenti legali» nella barra laterale dell'admin e un pulsante in cima a `/admin` (utile da mobile, dove la barra laterale non c'è).
+- La voce «Gestione ASD» resta evidenziata solo su `/admin`, non anche su `/admin/legal`.
+
+**Utenti:** solo l'admin vede le nuove voci. **Compatibilità con i dati di produzione:** ✅ nessun impatto.
+
+**Verifica:** entrare come admin, aprire `/admin` e cliccare «Documenti legali» dalla barra laterale e dal pulsante.

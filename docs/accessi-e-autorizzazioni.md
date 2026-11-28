@@ -191,7 +191,7 @@ Limiti noti:
 |---|---|---|
 | `/` | tutti | Smista: admin → `/admin`, manager → dashboard, socio/visitatore → ultima ASD seguita. |
 | `/login` | admin | Login con username e password, anche senza ASD (1.2.0). |
-| `/admin`, `/admin/legal` | admin | Gestione ASD e manager; pubblicazione documenti legali. |
+| `/admin`, `/admin/legal` | admin | Gestione ASD e manager; pubblicazione documenti legali (raggiungibile da «Documenti legali» nella barra laterale e in cima a `/admin`, 1.2.0). |
 | `/<slug>` , `/<slug>/events`, `/<slug>/events/<id>` | tutti | Pagine pubbliche dell'ASD. |
 | `/<slug>/join` | soci, manager, admin | Attivazione con codice (6 o 9 caratteri) o credenziali; accettazione documenti legali. |
 | `/<slug>/manager/...` | manager dell'ASD, admin | dashboard, events, generators, memberships, resources. |
