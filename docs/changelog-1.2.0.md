@@ -27,7 +27,7 @@ Il piano completo e le priorità sono in `analisi-mtc-events.md` (sezioni 7 e 8)
 | 14 | email-queue | `feat/1.2.0-email-queue` | ✅ in `release/1.2.0` |
 | 15 | asd-lifecycle | `feat/1.2.0-asd-lifecycle` | ✅ in `release/1.2.0` |
 | 16 | fcm-sw | `feat/1.2.0-fcm-sw` | ✅ in `release/1.2.0` |
-| 17 | tooling | — | da fare |
+| 17 | tooling (lint, log, pagina di stato) | `feat/1.2.0-tooling` | 🔄 in revisione |
 
 ---
 
@@ -393,3 +393,26 @@ Dettagli e **procedura di prova su telefono** in [primo-avvio.md](primo-avvio.md
 **Compatibilità con i dati di produzione:** ✅ nessuna migrazione. I token già salvati restano; quelli non più validi spariscono al primo invio. In produzione oggi non ci sono soci.
 
 **Verifica:** in locale provato lo script `/firebase-messaging-sw.js` (versione, intestazioni, configurazione) e la scheda del profilo (nel browser integrato le notifiche sono bloccate: compare il messaggio di come riattivarle). La ricezione reale va provata su telefono con la procedura indicata.
+
+---
+
+## 17 — Lint, livelli di log e pagina di stato (1.2.0)
+
+| Prima | Ora |
+|---|---|
+| Nessun controllo automatico del codice | ESLint (`@nuxt/eslint`, `npm run lint`); `npm run check` (lint + test) prima di ogni commit con `simple-git-hooks` |
+| I log di debug dello store utente e dei middleware finivano nei log di produzione (anche dal rendering lato server) | `debugLog` scrive solo in sviluppo, o nel browser con `localStorage` `mtc-debug` = `1` |
+| Log del server sempre tutti attivi | `log.debug/info/warn/error` con `LOG_LEVEL` (default `info` in produzione) |
+| Nessun modo di sapere se lo scheduler chiama davvero i cron | Ogni esecuzione registrata in `cron_runs`; avviso nella pagina di stato se un task è in ritardo |
+| Per provare email e notifiche serviva un invito vero o una tessera | Pagina **`/admin/stato`**: configurazione (senza valori), database, cron con «Esegui ora», coda email e quote, dispositivi registrati, email di prova e notifica di prova |
+| — | `GET /api/health` pubblica per un monitoraggio esterno |
+
+Correzioni trovate dal lint: `isIOS()` in `usePwaUtils` restituiva sempre `true` (residuo di debug; la funzione non è usata, nessun effetto visibile); `process.server`/`process.dev` sostituiti con `import.meta.server`/`import.meta.dev`; alcune variabili `let` mai riassegnate. Gli avvisi restanti (68: variabili inutilizzate, props senza tipo, props modificate da `LoginInput` e `MembershipModal`) non bloccano e si possono ridurre un po' alla volta.
+
+Dettagli: pagina di stato in [primo-avvio.md](primo-avvio.md#controllare-che-i-cron-girino-120), livelli di log in [log.md](log.md#livelli-di-log-120), lint in [test.md](test.md#lint-e-controllo-prima-del-commit-120).
+
+**Utenti:** nessun cambiamento visibile per soci e manager. L'admin ha la nuova voce «Stato del server» nella barra laterale.
+
+**Compatibilità con i dati di produzione:** ✅ nessuna migrazione. Nuova collezione `cron_runs`, creata al primo uso con un indice TTL (90 giorni). La prova email usa la coda come le altre email (tipo `test`) e conta nelle quote.
+
+**Rilascio:** facoltativo `LOG_LEVEL` (senza, in produzione vale `info`). Dopo il rilascio, aprire `/admin/stato`: tutte le voci di configurazione in verde e, entro un giorno, entrambi i cron con un'esecuzione «scheduler».

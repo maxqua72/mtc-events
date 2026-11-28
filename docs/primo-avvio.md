@@ -57,6 +57,7 @@ Si mettono in `.env` (o `.env.local`), nella root del progetto. Il file non va m
 | `BLIND_INDEX_KEY` | no | **1.2.0.** Chiave (almeno 32 caratteri) per l'impronta dell'email dei soci (`email_hash`). Se manca è derivata da `ENCRYPTION_KEY`. Se la imposti o la cambi dopo aver inserito soci, rilancia la migrazione 001 con `MIGRATION_APPLY=1`. |
 | `APP_TIMEZONE` | no | **1.2.0.** Fuso orario del calendario delle ASD per gli eventi ricorrenti (giorni della settimana, «oggi»). Default `Europe/Rome`, indipendente dal fuso del server. |
 | `UPLOAD_MAX_MB` | no | **1.2.0.** Dimensione massima di un file caricato, default 10. Con nginx davanti, anche `client_max_body_size` deve essere almeno così (il default di nginx è 1 MB). |
+| `LOG_LEVEL` | no | **1.2.0.** Quanto scrive il server nei log: `debug`, `info`, `warn`, `error`. Default `info` in produzione, `debug` in sviluppo. Vedi [log.md](log.md#livelli-di-log-120). |
 | `RESEND_API_KEY` | per le email | Chiave API di Resend. Dalla 1.2.0 l'app parte anche senza: le email non partono e restano con stato `failed`. |
 | `RESEND_TEST_RECIPIENT` | in sviluppo | Fuori produzione **tutte** le email vengono deviate su questo indirizzo. |
 | `FIREBASE_SERVICE_ACCOUNT` | per le push | JSON del service account Firebase, su una sola riga. |
@@ -363,6 +364,17 @@ $h = @{ Authorization = "Bearer $env:CRON_SECRET" }; Invoke-RestMethod -Uri http
 `$env:CRON_SECRET` va impostato nella sessione PowerShell con lo stesso valore di `.env`.
 
 In produzione si usa lo scheduler del server, ad esempio Task Scheduler o cron, che chiama gli stessi URL dalla stessa macchina.
+
+### Controllare che i cron girino (1.2.0)
+
+Ogni esecuzione, dallo scheduler o dalla pagina di stato, viene registrata nella collezione `cron_runs` (data, durata, esito, breve riepilogo; le voci si cancellano da sole dopo 90 giorni). La pagina **`/admin/stato`** (barra laterale → «Stato del server») mostra per ogni task l'ultima esecuzione, l'ultima riuscita e un avviso se è passato troppo tempo (rolling: più di 26 ore; coda email: più di 2 ore), segno che lo scheduler non è configurato o non raggiunge l'app. Il pulsante «Esegui ora» lancia il task subito, senza `CRON_SECRET`.
+
+La stessa pagina mostra la configurazione (solo se ogni variabile c'è ed è valida, mai il valore), lo stato del database, la coda email con le quote, i dispositivi registrati per le notifiche, e ha due prove:
+
+- **Email di prova:** al proprio indirizzo o a quello scritto nel campo; in sviluppo arriva comunque a `RESEND_TEST_RECIPIENT`. Passa dalla coda, quindi rispetta le quote; la pagina dice se è partita o l'errore di Resend.
+- **Notifica di prova:** ai dispositivi dell'admin che la manda. Prima bisogna attivare le notifiche dal profilo su quel dispositivo.
+
+Per un monitoraggio esterno (ad esempio un servizio di uptime) c'è `GET /api/health`, pubblica: 200 `{ "ok": true }` se il database risponde, 503 altrimenti.
 
 > ⚠️ **Su 1.1.x**, se `CRON_SECRET` manca, il controllo accetta l'header letterale `Bearer undefined`: tienilo sempre impostato. Dalla 1.2.0 un segreto mancante o più corto di 16 caratteri blocca i cron (503). Generalo con il comando del passo 0.
 

@@ -46,13 +46,24 @@ Eccezione: l'errore di inizializzazione di Firebase scrive solo il codice, perch
 
 `tests/server/log-hygiene.test.ts` (eseguito con `npm test`) legge tutti i file di `server/` e `app/` e fallisce se:
 
-- un `console.*` riceve una variabile o un'espressione il cui nome contiene `email`, `token`, `password`, `salt`, `secret`, `credential`, `cookie`, `session`, `payload`, `identities`, oppure un oggetto `….auth` intero;
-- sul server un `console.*` riceve direttamente `e`, `err` o `error` invece di `safeError(...)`.
+- un `console.*`, `log.*` (server) o `debugLog` (app) riceve una variabile o un'espressione il cui nome contiene `email`, `token`, `password`, `salt`, `secret`, `credential`, `cookie`, `session`, `payload`, `identities`, oppure un oggetto `….auth` intero;
+- sul server un `console.*` o `log.*` riceve direttamente `e`, `err` o `error` invece di `safeError(...)`.
 
 Il testo fisso delle stringhe non conta (`'Email inviata'` va bene), le espressioni dentro `${…}` sì. I log nei commenti vengono ignorati.
 
 Il controllo guarda i **nomi**: un oggetto sensibile con un nome innocuo (`data`, `result`) non viene riconosciuto. Prima di stampare un oggetto, stampare solo i campi che servono.
 
-## Log rimasti
+## Livelli di log (1.2.0)
 
-Restano log informativi senza dati personali, soprattutto nello store utente e nei middleware (`[STORE INIT]`, `[MIDDLEWARE LOAD]`), utili per il debug delle sessioni. Si possono ridurre in futuro con un livello di log configurabile (intervento `tooling`).
+**Server.** I messaggi informativi passano da `log` (`server/utils/logger.ts`, disponibile ovunque in `server/` senza import), con il livello deciso da `LOG_LEVEL`:
+
+| Funzione | Quando | Scritta con `LOG_LEVEL` |
+|---|---|---|
+| `log.debug(...)` | dettagli utili solo per cercare un problema | `debug` |
+| `log.info(...)` | eventi normali (email inviate, rolling, documenti legali) | `debug`, `info` |
+| `log.warn(...)` | situazioni da guardare | fino a `warn` |
+| `log.error(...)` | errori (sempre con `safeError`) | sempre |
+
+Default: `info` in produzione, `debug` in sviluppo. I `console.error` già presenti restano: scrivono sempre.
+
+**App (store, middleware, componenti).** I log di debug usano `debugLog(...)` (`app/utils/debug-log.ts`, auto-import), che scrive solo in sviluppo. In produzione è muto, anche nel rendering lato server; per riattivarlo nel browser di un utente, dalla console: `localStorage.setItem('mtc-debug', '1')` e ricaricare la pagina (`removeItem` per spegnerlo). Le regole sui dati sensibili valgono comunque: `debugLog` è controllato dal test come `console.*`.
