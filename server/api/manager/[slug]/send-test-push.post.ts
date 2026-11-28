@@ -1,13 +1,7 @@
-
+// server/api/manager/[slug]/send-test-push.post.ts
+// Notifica di prova del manager a un socio della sua ASD (scelto per ID, non per email).
 export default defineEventHandler(async (event) => {
-  //const { slug } = event.context.params
-  const slug = getRouterParam(event, 'slug') // Restituisce string | undefined
-
-  if (!slug) {
-    throw createError({ statusCode: 400, message: 'Slug mancante' })
-  }
-  const body = await readBody(event)
-  const { email, title, body: messageBody } = body
+  const { membership_id, title, body: messageBody } = await validateBody(event, testPushSchema)
 
   // 1. Indirizzo pubblico dalla configurazione, per trasformare i percorsi relativi in assoluti
   const baseUrl = getPublicBaseUrl()
@@ -15,12 +9,9 @@ export default defineEventHandler(async (event) => {
 
   const db = await getDb()
 
-  // 2. Recuperiamo l'ASD per il logo
-  const asd = await db.collection('associations').findOne({ slug: slug })
-
-  if (!asd) {
-    throw createError({ statusCode: 404, message: 'ASD non trovata' })
-  }
+  // 2. ASD della rotta (già verificata dal middleware di autorizzazione)
+  const asd = await getManagedAsd(event)
+  const slug = asd.slug
 
   // 3. Costruiamo l'URL assoluto del logo
   let asdLogo = `${baseUrl}/favicon.ico` // Fallback
@@ -32,10 +23,10 @@ export default defineEventHandler(async (event) => {
   }
   //asdLogo = 'https://cdn-icons-png.flaticon.com/512/190/190411.png'
 
-  // 1. Recuperiamo la membership per avere i token
+  // 1. Socio di questa ASD, per ID (l'email nel DB è cifrata: la ricerca per email non trovava nessuno)
   const membership = await db.collection('memberships').findOne({
-    email: email.toLowerCase(),
-    association_id: asd._id
+    _id: toObjectId(membership_id),
+    association_id: asdIdFilter(asd)
   })
 
   if (!membership || !membership.fcm_tokens || membership.fcm_tokens.length === 0) {
