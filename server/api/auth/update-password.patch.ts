@@ -59,6 +59,10 @@ export default defineEventHandler(async (event) => {
   // 5. Sessione aperta subito: il frontend non deve rifare il login
   const permissions = await createCredentialsSession(event, user);
 
+  // Le altre sessioni aperte con la vecchia password (altri dispositivi) vengono chiuse
+  const current: any = await getUserSession(event);
+  await revokeUserSessions(user._id, current?.id);
+
   return {
     success: true,
     permissions
