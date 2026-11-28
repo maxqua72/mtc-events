@@ -7,6 +7,7 @@ import { getRouterParam } from 'h3'
 import { createFakeDb } from '../helpers/fake-db'
 import * as memberSession from '../../server/utils/member-session'
 import * as validation from '../../server/utils/validation'
+import * as fcmTokens from '../../server/utils/fcm-tokens'
 import { decrypt, encrypt, maskEmail } from '../../server/utils/crypto-utils'
 import { getClientIp, memoryRateLimitStore, withRateLimit, RATE_LIMITS } from '../../server/utils/rate-limit'
 import joinHandler from '../../server/api/asd/[slug]/join.post'
@@ -52,7 +53,7 @@ beforeEach(() => {
   vi.stubGlobal('getUserSession', async () => session)
   // come nuxt-auth-utils: i nuovi dati si uniscono a quelli già in sessione
   vi.stubGlobal('setUserSession', async (_e: any, data: any) => { session = defu(data, session) })
-  for (const [name, fn] of Object.entries({ ...memberSession, ...validation })) vi.stubGlobal(name, fn)
+  for (const [name, fn] of Object.entries({ ...memberSession, ...validation, ...fcmTokens })) vi.stubGlobal(name, fn)
   vi.stubGlobal('validateBody', async (_e: any, schema: any) => validation.validateData(body, schema))
   vi.stubGlobal('decrypt', decrypt)
   vi.stubGlobal('maskEmail', maskEmail)
