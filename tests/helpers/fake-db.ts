@@ -1,7 +1,7 @@
 // tests/helpers/fake-db.ts
 // Database in memoria minimo per i test degli helper e degli handler.
-// Filtri supportati: uguaglianza, `$in`, `$ne`, `$gt`, `$or`, chiavi annidate con il punto ("metadata.x").
-// Scritture: insertOne, updateOne/updateMany ($set, $setOnInsert, $addToSet, upsert),
+// Filtri supportati: uguaglianza, `$in`, `$ne`, `$gt`, `$gte`, `$lte`, `$exists`, `$or`, chiavi annidate con il punto ("metadata.x").
+// Scritture: insertOne, insertMany, createIndex (finto), updateOne/updateMany ($set, $setOnInsert, $addToSet, upsert),
 // findOneAndUpdate (restituisce il documento aggiornato), deleteOne.
 // Gli ObjectId sono confrontati come stringhe esadecimali.
 import { ObjectId } from 'mongodb'
@@ -28,6 +28,9 @@ const matchValue = (actual: any, cond: any): boolean => {
       if (op === '$in') return arg.some((x: any) => same(actual, x))
       if (op === '$ne') return !same(actual, arg)
       if (op === '$gt') return actual > arg
+      if (op === '$gte') return actual >= arg
+      if (op === '$lte') return actual <= arg
+      if (op === '$exists') return (actual !== undefined) === Boolean(arg)
       throw new Error(`fake-db: operatore ${op} non supportato`)
     })
   }
@@ -59,6 +62,11 @@ export const createFakeDb = (data: Record<string, Doc[]>) => {
         const cursor = { sort: () => cursor, project: () => cursor, toArray: async () => rows }
         return cursor
       },
+      insertMany: async (docs: Doc[]) => {
+        for (const doc of docs) col(name).push({ ...doc, _id: doc._id ?? new ObjectId() })
+        return { insertedCount: docs.length }
+      },
+      createIndex: async () => 'ok',
       insertOne: async (doc: Doc) => {
         const insertedId = doc._id ?? new ObjectId()
         col(name).push({ ...doc, _id: insertedId })
