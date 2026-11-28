@@ -58,7 +58,7 @@ export default defineEventHandler(async (event) => {
   })
 
   // 4. Email in coda (il destinatario in chiaro serve anche a mostrare "in coda" nell'elenco soci)
-  await db.collection('email_queue').insertOne({
+  const { insertedId } = await db.collection('email_queue').insertOne({
     recipient: testRecipient || memberEmail,
     from: emailSender(asd.name, 'invito'),
     subject,
@@ -71,15 +71,14 @@ export default defineEventHandler(async (event) => {
     type: 'invite'
   })
 
-  // 5. Invio immediato (solo se c'è spazio)
-  const queued = isDailyFull || isMonthlyFull
-  if (!queued) {
-    await processEmailQueue(db, 1)
-  }
+  // 5. Invio immediato di QUESTA email, se c'è quota (le altre restano al cron)
+  const overQuota = isDailyFull || isMonthlyFull
+  const result = overQuota ? null : await processEmailQueue(db, 1, insertedId)
+  const sent = (result?.sent ?? 0) > 0
 
   return {
     success: true,
-    queued,
-    message: queued ? 'Email messa in coda' : 'Email inviata'
+    queued: !sent,
+    message: sent ? 'Email inviata' : overQuota ? 'Email messa in coda' : 'Invio non riuscito: verrà ritentato automaticamente'
   }
 })

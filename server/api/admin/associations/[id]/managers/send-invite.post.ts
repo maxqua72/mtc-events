@@ -53,7 +53,7 @@ export default defineEventHandler(async (event) => {
   })
 
   // 4. Email in coda
-  await db.collection('email_queue').insertOne({
+  const { insertedId } = await db.collection('email_queue').insertOne({
     recipient: testRecipient || user.email,
     from: emailSender(asd.name, 'sistema'),
     subject,
@@ -66,15 +66,14 @@ export default defineEventHandler(async (event) => {
     type: 'manager_invite'
   })
 
-  // 5. Invio immediato se c'è quota
-  const queued = isDailyFull || isMonthlyFull
-  if (!queued) {
-    await processEmailQueue(db, 1)
-  }
+  // 5. Invio immediato di QUESTA email, se c'è quota (le altre restano al cron)
+  const overQuota = isDailyFull || isMonthlyFull
+  const result = overQuota ? null : await processEmailQueue(db, 1, insertedId)
+  const sent = (result?.sent ?? 0) > 0
 
   return {
     success: true,
-    queued,
-    message: queued ? 'Email messa in coda' : 'Email inviata con successo'
+    queued: !sent,
+    message: sent ? 'Email inviata con successo' : overQuota ? 'Email messa in coda' : 'Invio non riuscito: verrà ritentato automaticamente'
   }
 })
