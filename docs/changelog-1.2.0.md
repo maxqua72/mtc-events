@@ -10,7 +10,7 @@ Il piano completo e le priorità sono in `analisi-mtc-events.md` (sezioni 7 e 8)
 | H | Autorizzazione lato server (hotfix) | `hotfix/1.1.1-auth` | ✅ in `main` (1.1.1) e in `release/1.2.0` |
 | H2 | Versione 1.1.1 | `hotfix/1.1.1-version` | ✅ in `main` e in `release/1.2.0` |
 | — | Login admin su `/login` | `feat/1.2.0-admin-login` | ✅ in `release/1.2.0` |
-| — | Link admin ai documenti legali | `feat/1.2.0-admin-legal-link` | 🔄 in revisione |
+| — | Link admin ai documenti legali | `feat/1.2.0-admin-legal-link` | ✅ in `release/1.2.0` |
 | 1 | Test automatici | `feat/1.2.0-test-setup` | ✅ in `release/1.2.0` |
 | 2 | Pulizia del codice legacy | `feat/1.2.0-cleanup-legacy` | ✅ in `release/1.2.0` |
 | 3 | auth-server (cron, 401 lato client) | `feat/1.2.0-auth-server` | ✅ in `release/1.2.0` |
