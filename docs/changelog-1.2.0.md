@@ -16,7 +16,7 @@ Il piano completo e le priorità sono in `analisi-mtc-events.md` (sezioni 7 e 8)
 | 4 | public-api (proiezioni) | `feat/1.2.0-public-api` | ✅ in `release/1.2.0` |
 | 5 | rate-limit e token | `feat/1.2.0-rate-limit` | ✅ in `release/1.2.0` |
 | 6 | log-hygiene | `feat/1.2.0-log-hygiene` | ✅ in `release/1.2.0` |
-| 7 | input-validation | — | da fare |
+| 7 | input-validation | `feat/1.2.0-input-validation` | 🔄 in revisione |
 | 8 | public-base-url ed email | — | da fare |
 | 9 | uploads e header di sicurezza | — | da fare |
 | 10 | member-session | — | da fare |
@@ -161,3 +161,39 @@ Nota sui cron: dietro nginx sulla stessa macchina ogni richiesta arriva dall'ind
 **Compatibilità con i dati di produzione:** ✅ nessun dato modificato. ⚠️ I log già scritti dalla 1.1.x in produzione possono contenere email, codici manager e dati FCM: vanno trattati come riservati ed eventualmente cancellati o ruotati, secondo la politica di conservazione del server.
 
 **Verifica:** avviare l'app, aprire le pagine pubbliche, sbagliare un codice in `/<slug>/join` e un login, entrare come admin e aprire `/admin` e l'elenco soci: nel log del server non devono comparire email, codici o token.
+
+## 7 — Validazione degli input e isolamento tra ASD (1.2.0)
+
+- Nuova dipendenza `zod`. Nuovi `server/utils/validation.ts` (schemi e helper: `validateBody`, `routeObjectId`, `getManagedAsd`, `asdIdFilter`) e `server/utils/event-fields.ts` (date e `resource_id` di eventi e generatori). Regole in [accessi-e-autorizzazioni.md](accessi-e-autorizzazioni.md#validazione-degli-input-e-isolamento-tra-asd-120).
+- **API manager** (eventi, generatori, soci, risorse): solo i campi del form, mai `$set` dell'intero body; ogni query per ID filtra per l'ASD della rotta. Prima un manager poteva leggere, modificare o cancellare eventi e generatori di un'altra ASD conoscendone l'ID, modificare i soci di un'altra ASD e inviare loro l'invito.
+- **Soci:** la modifica con un `_id` inesistente non crea più un documento nuovo; un'email mascherata (vista admin) viene rifiutata invece di essere cifrata e salvata al posto di quella vera.
+- **Generatori:** `recurrence.last_rolling_date` la aggiorna solo il server, così salvare un form aperto prima di un rolling non genera eventi doppi.
+- **API admin:** ASD con whitelist dei campi e slug unico (prima l'admin poteva salvare qualunque campo, e la PUT dell'`AsdModal` riscriveva anche l'elenco `managers` ricevuto dalla lista); manager con email validate e legati all'ASD della rotta; `sync-legal` accetta solo tipi e versioni ammessi (prima `type` finiva nel percorso del file).
+- ID non validi: 400 invece di 500. Link `javascript:`/`data:` negli eventi: 400.
+- Evento creato da un generatore o dall'editor: non salva più `asd_slug` (campo inviato dal form, non letto da nessuno).
+
+**Utenti:** nessun cambiamento nei form, provati dal vivo (creazione e modifica evento dall'editor; generatore con rolling manuale; socio; ASD; manager). In caso di dati non validi il form mostra l'errore del server invece di salvarli.
+
+**Compatibilità con i dati di produzione:** ✅ nessun dato modificato, nessuna migrazione. I documenti esistenti restano come sono; i campi non più ammessi non vengono cancellati, semplicemente non si possono più scrivere. ⚠️ Un documento storico con un valore che oggi non passa la validazione (orario non `HH:MM`, link con uno schema strano, titolo vuoto, colore tema non valido) non si potrà salvare dal form finché il manager non corregge quel campo (riceve 400 con il nome del campo). Per contarli, in sola lettura:
+
+```js
+use mtcevents
+const t = { $nin: [null, ""], $not: /^\d{1,2}:\d{2}(:\d{2})?$/ }
+const l = /^\s*(?!(https?|mailto|tel):)[a-z][a-z0-9+.-]*:/i
+const links = ["link_registration", "link_flyer", "image_url", "link_map", "map_url", "registration_sections.link"]
+for (const c of ["events", "generators"]) print(c, JSON.stringify({
+  orari: db[c].countDocuments({ $or: [{ start_time: t }, { end_time: t }, { program: { $elemMatch: { $or: [{ start_time: t }, { end_time: t }] } } }] }),
+  link: db[c].countDocuments({ $or: links.map(f => ({ [f]: l })) }),
+  senzaTitolo: db[c].countDocuments({ $or: [{ title: { $exists: false } }, { title: "" }, { title: null }] })
+}))
+print("asd", db.associations.countDocuments({ $or: [{ slug: { $not: /^[a-z0-9][a-z0-9_-]*$/ } }, { theme_color: { $nin: [null, ""], $not: /^(#[0-9a-fA-F]{3,8}|[a-zA-Z]{3,30})$/ } }] }))
+```
+
+Restituiscono solo conteggi. Se sono tutti 0, nessun documento è bloccato.
+
+**Noto, non risolto qui:** la pagina soci chiama `DELETE /api/manager/{slug}/memberships/{id}`, che non esiste (già in 1.1.1: la cancellazione di un socio risponde 404). Da decidere se aggiungerla, con la gestione del ciclo di vita dei dati (`asd-lifecycle`).
+
+**Verifica:**
+- Come manager: creare, modificare, pubblicare ed eliminare un evento; creare e modificare un generatore e lanciare il rolling manuale; creare e modificare un socio, rigenerarne il codice.
+- Come admin: modificare un'ASD, aggiungere, modificare e rimuovere un manager.
+- `curl -X PUT` su `/api/manager/<slug>/events/<id di un evento di un'altra ASD>` (con una sessione manager): 404.
