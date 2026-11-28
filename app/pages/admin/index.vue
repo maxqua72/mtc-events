@@ -28,10 +28,24 @@ const editAsd = (asd) => {
     showAsdModal.value = true
 }
 
-const deleteAsd = async (id) => {
-    if (confirm('ATTENZIONE: Eliminando l\'ASD verranno cancellati anche tutti i suoi eventi, manager e soci. Procedere?')) {
-        await $fetch(`/api/admin/associations/${id}`, { method: 'DELETE' })
+// Archiviazione (1.2.0) al posto della cancellazione: nessun dato viene perso, si può riattivare
+const archiveAsd = async (asd) => {
+    if (!confirm(`Archiviare "${asd.name}"?\n\nL'ASD sparisce dalle pagine pubbliche, i manager non possono più gestirla e gli eventi ricorrenti si fermano. Nessun dato viene cancellato: si può riattivare in qualsiasi momento.`)) return
+    try {
+        await $fetch(`/api/admin/associations/${asd._id}/archive`, { method: 'POST' })
         refresh()
+    } catch (e) {
+        alert(e.data?.statusMessage || 'Errore durante l\'archiviazione.')
+    }
+}
+
+const restoreAsd = async (asd) => {
+    if (!confirm(`Riattivare "${asd.name}"? Tornerà visibile e gestibile dai suoi manager.`)) return
+    try {
+        await $fetch(`/api/admin/associations/${asd._id}/restore`, { method: 'POST' })
+        refresh()
+    } catch (e) {
+        alert(e.data?.statusMessage || 'Errore durante la riattivazione.')
     }
 }
 
@@ -89,7 +103,7 @@ const closeEditModal = () => {
 
         <div v-if="associations?.length > 0" class="grid grid-cols-1 xl:grid-cols-2 gap-6">
             <AsdCard v-for="asd in associations" :key="asd._id" :asd="asd" 
-                @edit="editAsd" @delete="deleteAsd"
+                @edit="editAsd" @archive="archiveAsd" @restore="restoreAsd"
                 @add-manager="handleAddManager" 
                 @remove-manager="handleRemoveManager" 
                 @edit-manager="handleEditManager" />
