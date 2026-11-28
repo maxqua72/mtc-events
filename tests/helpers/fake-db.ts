@@ -1,8 +1,8 @@
 // tests/helpers/fake-db.ts
 // Database in memoria minimo per i test degli helper e degli handler.
-// Filtri supportati: uguaglianza, `$in`, `$ne`, `$gt`, `$gte`, `$lte`, `$exists`, `$or`, chiavi annidate con il punto ("metadata.x").
-// Scritture: insertOne, insertMany, createIndex (finto), updateOne/updateMany ($set, $setOnInsert, $addToSet, upsert),
-// findOneAndUpdate (restituisce il documento aggiornato), deleteOne.
+// Filtri supportati: uguaglianza, `$in`, `$ne`, `$gt`, `$gte`, `$lt`, `$lte`, `$exists`, `$or`, chiavi annidate con il punto ("metadata.x").
+// Scritture: insertOne, insertMany, createIndex (finto), updateOne/updateMany ($set, $unset, $setOnInsert, $addToSet, upsert), countDocuments,
+// findOneAndUpdate (con sort; restituisce il documento aggiornato), deleteOne.
 // Gli ObjectId sono confrontati come stringhe esadecimali.
 import { ObjectId } from 'mongodb'
 
@@ -29,6 +29,7 @@ const matchValue = (actual: any, cond: any): boolean => {
       if (op === '$ne') return !same(actual, arg)
       if (op === '$gt') return actual > arg
       if (op === '$gte') return actual >= arg
+      if (op === '$lt') return actual < arg
       if (op === '$lte') return actual <= arg
       if (op === '$exists') return (actual !== undefined) === Boolean(arg)
       throw new Error(`fake-db: operatore ${op} non supportato`)
@@ -46,6 +47,10 @@ export const createFakeDb = (data: Record<string, Doc[]>) => {
   const col = (name: string) => (data[name] ??= [])
   const applyUpdate = (doc: Doc, update: Doc, inserting: boolean) => {
     for (const [k, v] of Object.entries(update.$set || {})) setPath(doc, k, v)
+    for (const k of Object.keys(update.$unset || {})) {
+      const keys = k.split('.'); const parent = keys.slice(0, -1).reduce((v: any, key) => v?.[key], doc)
+      if (parent) delete parent[keys[keys.length - 1]]
+    }
     for (const [k, v] of Object.entries(update.$addToSet || {})) {
       const list = getPath(doc, k) ?? []
       if (!list.some((x: any) => same(x, v))) list.push(v)
@@ -87,8 +92,14 @@ export const createFakeDb = (data: Record<string, Doc[]>) => {
         }
         return { matchedCount: 0, modifiedCount: 0, upsertedId: null }
       },
-      findOneAndUpdate: async (filter: Doc, update: Doc) => {
-        const doc = col(name).find(d => matches(d, filter))
+      countDocuments: async (filter: Doc = {}) => col(name).filter(d => matches(d, filter)).length,
+      findOneAndUpdate: async (filter: Doc, update: Doc, options: Doc = {}) => {
+        const rows = col(name).filter(d => matches(d, filter))
+        if (options.sort) {
+          const keys = Object.entries(options.sort) as Array<[string, number]>
+          rows.sort((a, b) => { for (const [k, dir] of keys) { const x = getPath(a, k), y = getPath(b, k); if (x < y) return -dir; if (x > y) return dir } return 0 })
+        }
+        const doc = rows[0]
         if (!doc) return null
         applyUpdate(doc, update, false)
         return doc
