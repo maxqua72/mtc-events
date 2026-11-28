@@ -22,7 +22,7 @@ Il piano completo e le priorità sono in `analisi-mtc-events.md` (sezioni 7 e 8)
 | 9 | uploads e header di sicurezza | `feat/1.2.0-uploads-headers` | ✅ in `release/1.2.0` |
 | 10 | member-session | `feat/1.2.0-member-session` | ✅ in `release/1.2.0` |
 | 11 | blind-index email | `feat/1.2.0-blind-index` | ✅ in `release/1.2.0` |
-| 12 | session-registry | — | da fare |
+| 12 | session-registry | `feat/1.2.0-session-registry` | ✅ in `release/1.2.0` |
 | 13 | rolling-fix | — | da fare |
 | 14 | email-queue | — | da fare |
 | 15 | asd-lifecycle | — | da fare |
@@ -295,3 +295,22 @@ MIGRATION_ENV_FILE=/percorso/.env MIGRATION_APPLY=1 MIGRATION_INDEX=1 mongosh "<
 Il file dello script va copiato sul server (si trova in `scripts/migrations/` del progetto). In alternativa si lancia dal PC verso il DB di produzione, se la porta di MongoDB è raggiungibile solo tramite un tunnel SSH: `ssh -L 27018:127.0.0.1:27017 <utente>@<server>` e poi `mongodb://…@127.0.0.1:27018/…` come URI. Le chiavi devono essere quelle dell'app di produzione, altrimenti le impronte non corrispondono.
 
 **Verifica:** come manager, cercare un socio scrivendo l'email intera: compaiono tutte le tessere con quell'email. Creare due soci con la stessa email: entrambi vengono salvati.
+
+## 12 — Registro delle sessioni: nessuna scadenza e revoca dal server (1.2.0)
+
+Requisito: soci e manager inseriscono il codice una volta e poi usano la PWA come un'app, **senza scadenza**; i visitatori non hanno mai codici.
+
+- **Scadenza:** in 1.1.x il cookie `nuxt-session` scadeva 365 giorni dopo il login anche usando l'app ogni giorno (`rolling: true` in `nuxt.config.ts` non è un'opzione di nuxt-auth-utils e non faceva nulla). Ora dura 400 giorni (il massimo dei browser) e viene rinnovato a ogni uso, al massimo una volta al giorno: chi apre l'app almeno una volta l'anno non deve mai rientrare.
+- **Registro:** nuova collezione `sessions` (una voce per sessione, con TTL di 400 giorni dall'ultimo uso). Le sessioni già aperte vengono registrate alla prima richiesta, con l'ID che hanno già: **nessuna disconnessione** al rilascio.
+- **Revoca:** logout (una copia del cookie non vale più), cambio password (chiude le altre sessioni), nuovo pulsante admin «Disconnetti da tutti i dispositivi» nella scheda del manager.
+- Un errore del registro non blocca l'app: la sessione resta valida come prima. Dettagli in [accessi-e-autorizzazioni.md](accessi-e-autorizzazioni.md#registro-delle-sessioni-120).
+
+**Utenti:** nessun cambiamento visibile; nessuno deve rientrare; da ora la sessione non scade più finché si usa l'app.
+
+**Compatibilità con i dati di produzione:** ✅ nessun dato esistente modificato; il server crea da solo la collezione `sessions` e i suoi indici al primo uso. Il cookie resta lo stesso (nome e password invariati), quindi le sessioni aperte con la 1.1.1 continuano a funzionare. ⚠️ Fino al primo uso dopo il rilascio, una sessione della 1.1.1 conserva la vecchia scadenza (365 giorni dal login): basta aprire l'app una volta per rinnovarla.
+
+**Verifica (provata dal vivo):**
+- `curl -D -` su una pagina con il cookie di sessione: alla prima richiesta `Set-Cookie: nuxt-session=…; Expires=<oggi + 400 giorni>`, poi nessun nuovo cookie per un giorno.
+- Login, copia del cookie, logout, richiesta con la copia: 401.
+- Admin → scheda manager → «Disconnetti da tutti i dispositivi»: le API del manager rispondono 401; con il codice rientra.
+- Un visitatore non riceve cookie di sessione.

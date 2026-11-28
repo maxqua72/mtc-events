@@ -28,9 +28,10 @@ export default defineNuxtConfig({
     session: {
       name: 'nuxt-session',
       password: process.env.NUXT_SESSION_PASSWORD, // Deve essere di 32 caratteri
-      maxAge: 60 * 60 * 24 * 365, // 365 giorni in secondi
-      //maxAge: 60, // 10 secondi
-      rolling: true, // Estende la sessione ad ogni richiesta
+      // 400 giorni (il massimo ammesso dai browser). La scadenza riparte a ogni uso:
+      // il server rinnova il cookie una volta al giorno (server/utils/session-registry.ts),
+      // quindi chi usa l'app non deve mai rientrare. nuxt-auth-utils non ha un'opzione "rolling".
+      maxAge: 60 * 60 * 24 * 400,
       cookie: {
         sameSite: 'lax',
         secure: process.env.NODE_ENV === 'production',

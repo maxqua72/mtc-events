@@ -168,7 +168,7 @@ db.users.updateOne(
 ```
 
 > **Rimozione di `is_admin`:** dalla 1.1.1 ha effetto subito sulle API, perché il server rilegge il ruolo dal DB a ogni richiesta.
-> **Cambio di password:** una sessione già aperta resta valida (il cookie dura 365 giorni) finché non viene cancellato il cookie `nuxt-session` dal browser. La revoca delle sessioni arriva con l'intervento `session-registry`.
+> **Cambio di password:** dalla 1.2.0 il cambio da `/login` o `/<slug>/join` chiude tutte le altre sessioni dell'utente. Se invece la reimposti a mano nel DB come qui sopra, le sessioni già aperte restano valide: per chiuderle, `db.sessions.updateMany({ user_id: "<_id dell'utente>", revoked_at: null }, { $set: { revoked_at: new Date() } })`.
 
 ---
 

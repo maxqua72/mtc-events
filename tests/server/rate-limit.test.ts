@@ -156,6 +156,7 @@ describe('POST /api/auth/login e PATCH /api/auth/update-password', () => {
   let body: any
   let sessionCreated: any
   const updateOne = vi.fn(async () => ({}))
+  const revokeUserSessions = vi.fn(async () => 0)
 
   beforeEach(() => {
     store = memoryRateLimitStore()
@@ -187,6 +188,9 @@ describe('POST /api/auth/login e PATCH /api/auth/update-password', () => {
       sessionCreated = { id: u._id.toString() }
       return sessionCreated
     })
+    revokeUserSessions.mockClear()
+    vi.stubGlobal('getUserSession', async () => ({ id: 'sessione-corrente' }))
+    vi.stubGlobal('revokeUserSessions', revokeUserSessions)
   })
 
   const login = (b: any, ip?: string) => { body = b; return (loginHandler as any)(httpEvent({ ip })) }
@@ -234,6 +238,8 @@ describe('POST /api/auth/login e PATCH /api/auth/update-password', () => {
     expect(out.success).toBe(true)
     expect(updateOne).toHaveBeenCalledTimes(1)
     expect(sessionCreated).toEqual({ id: user._id.toString() })
+    // le altre sessioni dell'utente (altri dispositivi) vengono chiuse, la corrente no
+    expect(revokeUserSessions).toHaveBeenCalledWith(user._id, 'sessione-corrente')
   })
 
   it('cambio password: utente inesistente e password sbagliata danno la stessa risposta', async () => {
