@@ -176,7 +176,7 @@ const color = z.string().trim().regex(/^(#[0-9a-fA-F]{3,8}|[a-zA-Z]{3,30})$/, 'c
 export const asdCreateSchema = z.object({
   name: z.string().trim().min(1, 'obbligatorio').max(200),
   slug,
-  theme_color: color.optional(),
+  theme_color: z.union([color, z.literal(''), z.null()]).optional(),
   logo_url: optLink,
   icon_180_url: optLink,
   icon_192_url: optLink,
