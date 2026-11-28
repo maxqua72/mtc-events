@@ -24,7 +24,7 @@ Il piano completo e le priorità sono in `analisi-mtc-events.md` (sezioni 7 e 8)
 | 11 | blind-index email | `feat/1.2.0-blind-index` | ✅ in `release/1.2.0` |
 | 12 | session-registry | `feat/1.2.0-session-registry` | ✅ in `release/1.2.0` |
 | 13 | rolling-fix | `feat/1.2.0-rolling-fix` | ✅ in `release/1.2.0` |
-| 14 | email-queue | `feat/1.2.0-email-queue` | 🔄 in revisione |
+| 14 | email-queue | `feat/1.2.0-email-queue` | ✅ in `release/1.2.0` |
 | 15 | asd-lifecycle | — | da fare |
 | 16 | fcm-sw | — | da fare |
 | 17 | tooling | — | da fare |
