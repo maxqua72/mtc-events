@@ -10,7 +10,8 @@ import { createError, getHeader, type H3Event } from 'h3'
 export const contentSecurityPolicy = ({ dev = false } = {}) => [
   "default-src 'self'",
   // Nuxt inserisce script inline (payload dello stato): servono finché non si usano i nonce
-  "script-src 'self' 'unsafe-inline'" + (dev ? " 'unsafe-eval'" : ''),
+  // gstatic: Firebase caricato dallo script delle notifiche ad app chiusa (firebase-messaging-sw.js)
+  "script-src 'self' 'unsafe-inline' https://www.gstatic.com" + (dev ? " 'unsafe-eval'" : ''),
   "style-src 'self' 'unsafe-inline'",
   // Immagini degli eventi anche da siti esterni (link inseriti dai manager)
   "img-src 'self' data: blob: https:",

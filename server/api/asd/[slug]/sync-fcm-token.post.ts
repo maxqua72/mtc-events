@@ -17,10 +17,7 @@ export default defineEventHandler(async (event) => {
   // 1. Socio di questa ASD
   const membership = await getSessionMembership(event, asd)
   if (membership) {
-    await db.collection('memberships').updateOne(
-      { _id: membership._id },
-      { $addToSet: { fcm_tokens: token }, $set: { updated_at: new Date() } }
-    )
+    await addFcmToken(db.collection('memberships'), { _id: membership._id }, token)
     return { success: true, target: 'member' }
   }
 
@@ -28,10 +25,7 @@ export default defineEventHandler(async (event) => {
   const session = await getUserSession(event) as any
   const userId = session?.user?.id
   if (typeof userId === 'string' && ObjectId.isValid(userId)) {
-    const result = await db.collection('users').updateOne(
-      { _id: new ObjectId(userId) },
-      { $addToSet: { fcm_tokens: token }, $set: { updated_at: new Date() } }
-    )
+    const result = await addFcmToken(db.collection('users'), { _id: new ObjectId(userId) }, token)
     if (result.matchedCount > 0) return { success: true, target: 'manager' }
   }
 
