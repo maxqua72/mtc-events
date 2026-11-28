@@ -28,7 +28,7 @@ const sendPush = async () => {
     await $fetch(`/api/manager/${props.asdSlug}/send-test-push`, {
       method: 'POST',
       body: {
-        email: props.member.email,
+        membership_id: props.member._id,
         title: notification.value.title,
         body: notification.value.body
       }
