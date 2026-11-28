@@ -81,6 +81,11 @@ export const requireAsdManager = async (event: H3Event, slug: string) => {
 
   if (isAdminFlag(user.is_admin)) return { user, asd }
 
+  // ASD archiviata (1.2.0): i manager non la gestiscono più; l'admin sì (può riattivarla)
+  if (asd?.archived_at) {
+    throw createError({ statusCode: 403, statusMessage: 'Questa associazione è archiviata.' })
+  }
+
   if (!asd || !(await canManageAsd(user, asd))) {
     throw createError({ statusCode: 403, statusMessage: 'Non sei autorizzato a gestire questa associazione.' })
   }

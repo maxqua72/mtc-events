@@ -206,6 +206,27 @@ email_hash = HMAC-SHA256(chiave, email in minuscolo e senza spazi esterni)   // 
 - ⚠️ **Se cambia la chiave** (`BLIND_INDEX_KEY` o `ENCRYPTION_KEY`), tutte le impronte vanno ricalcolate rilanciando la migrazione con `MIGRATION_APPLY=1`.
 - Indice (non unico) `association_email_hash` su `{ association_id, email_hash }`, creato dalla migrazione con `MIGRATION_INDEX=1`.
 
+### Ciclo di vita: ASD archiviate e tessere chiuse (1.2.0)
+
+Dal pannello non si cancella più nulla in modo definitivo. File: `server/utils/asd-lifecycle.ts`.
+
+**ASD archiviata** (admin → scheda ASD → «Archivia»; `POST /api/admin/associations/{id}/archive`, `archived_at`):
+
+| Chi | Effetto |
+|---|---|
+| Visitatori e soci | ASD, eventi, ricerca, manifest della PWA, attivazione con codice: **404**. Il socio torna visitatore. |
+| Manager | API di gestione: **403** «Questa associazione è archiviata». |
+| Admin | La vede nell'elenco (in grigio, con la data) e può gestirla o riattivarla («Riattiva», `POST …/restore`). |
+| Task notturno | I suoi generatori non creano eventi. |
+
+Nessun dato viene cancellato: eventi, soci, manager, file e coda email restano nel DB. La vecchia `DELETE /api/admin/associations/{id}` (che cancellava ASD, eventi, soci e manager lasciando orfani generatori e file) non esiste più.
+
+**Tessera chiusa** (manager → pagina soci → «Chiudi tessera»; `POST /api/manager/{slug}/memberships/{id}/close`): la validità finisce ora (`expiry_date` = adesso, `closed_at`). Una tessera già scaduta non viene toccata. La tessera resta nell'elenco; per riaprirla si modifica la scadenza.
+
+**Tessera scaduta o chiusa:** il server non riconosce più il socio (`getSessionMembership` richiede `expiry_date` futura): l'app lo riporta a visitatore, ma la sessione resta. Se il manager rinnova la tessera, al successivo avvio dell'app il socio viene riconosciuto di nuovo **senza reinserire il codice**.
+
+> Aggiornamento periodico dell'elenco soci: `closeMembership(db, asd, id)` è la funzione da usare, nella futura procedura di importazione, per chiudere chi ha lasciato l'ASD.
+
 ### Cosa NON è ancora protetto
 
 Da risolvere negli interventi successivi della 1.2.0 (vedi [changelog-1.2.0.md](changelog-1.2.0.md)):

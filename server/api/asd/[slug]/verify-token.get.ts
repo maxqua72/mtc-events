@@ -23,7 +23,7 @@ export default defineEventHandler(async (event) => {
     const normalizedToken = rawToken.toString().replace(/-/g, '').trim().toUpperCase()
 
     // 1. Trova l'ASD per assicurarci che lo slug sia corretto
-    const asd = await db.collection('associations').findOne({ slug })
+    const asd = await db.collection('associations').findOne({ slug, ...ACTIVE_ASD })
     if (!asd) {
       throw createError({ statusCode: 404, statusMessage: 'Associazione non trovata' })
     }

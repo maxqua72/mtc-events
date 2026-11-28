@@ -17,11 +17,17 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 404, statusMessage: 'Event not found' })
   }
 
+  const asd = eventData.association_id
+    ? await db.collection('associations').findOne({ _id: eventData.association_id })
+    : null
+
+  // ASD archiviata: i suoi eventi non sono più visibili
+  if (isAsdArchived(asd)) {
+    throw createError({ statusCode: 404, statusMessage: 'Event not found' })
+  }
+
   if (eventData.is_published !== true) {
     const user = await getSessionDbUser(event)
-    const asd = eventData.association_id
-      ? await db.collection('associations').findOne({ _id: eventData.association_id })
-      : null
 
     if (!(await canManageAsd(user, asd))) {
       // Stessa risposta di un evento inesistente: non riveliamo che la bozza esiste

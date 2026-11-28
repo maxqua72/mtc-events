@@ -1,6 +1,7 @@
 <template>
     <div
-        class="bg-chess-pearl border border-gray-200 rounded-xl overflow-hidden transition-all hover:shadow-xl group flex flex-col h-full min-h-[180px] relative">
+        class="bg-chess-pearl border border-gray-200 rounded-xl overflow-hidden transition-all hover:shadow-xl group flex flex-col h-full min-h-[180px] relative"
+        :class="{ 'opacity-60 grayscale': asd.archived_at }">
         <div class="p-5 flex gap-3">
             <div
                 class="w-20 h-20 shrink-0 bg-white rounded-xl shadow-sm border border-gray-100 flex items-center justify-center overflow-hidden p-2">
@@ -18,6 +19,9 @@
                 </h3>
                 <p class="text-[12px] font-mono font-bold text-gray-400 mt-1 lowercase tracking-widest">
                     /{{ asd.slug.toLowerCase() }}
+                </p>
+                <p v-if="asd.archived_at" class="inline-block mt-2 text-[10px] font-black uppercase tracking-widest bg-gray-200 text-gray-600 px-2 py-0.5 rounded">
+                    Archiviata il {{ new Date(asd.archived_at).toLocaleDateString('it-IT') }}
                 </p>
             </div>
         </div>
@@ -80,10 +84,15 @@
                 <Icon name="fa6-solid:pen" size="14" />
             </button>
 
-            <button @click="$emit('delete', asd._id)"
+            <button v-if="!asd.archived_at" @click="$emit('archive', asd)"
                 class="w-10 h-10 bg-white shadow-xl rounded-full flex items-center justify-center text-red-500 hover:bg-red-50 transition-all border border-gray-100"
-                title="Elimina">
-                <Icon name="fa6-solid:trash-can" size="14" />
+                title="Archivia">
+                <Icon name="fa6-solid:box-archive" size="14" />
+            </button>
+            <button v-else @click="$emit('restore', asd)"
+                class="w-10 h-10 bg-white shadow-xl rounded-full flex items-center justify-center text-green-600 hover:bg-green-50 transition-all border border-gray-100"
+                title="Riattiva">
+                <Icon name="fa6-solid:box-open" size="14" />
             </button>
         </div>
     </div>
@@ -91,5 +100,5 @@
 
 <script setup>
 defineProps(['asd'])
-defineEmits(['edit', 'delete', 'add-manager', 'remove-manager','edit-manager'])
+defineEmits(['edit', 'archive', 'restore', 'add-manager', 'remove-manager','edit-manager'])
 </script>

@@ -25,7 +25,7 @@ Il piano completo e le priorità sono in `analisi-mtc-events.md` (sezioni 7 e 8)
 | 12 | session-registry | `feat/1.2.0-session-registry` | ✅ in `release/1.2.0` |
 | 13 | rolling-fix | `feat/1.2.0-rolling-fix` | ✅ in `release/1.2.0` |
 | 14 | email-queue | `feat/1.2.0-email-queue` | ✅ in `release/1.2.0` |
-| 15 | asd-lifecycle | — | da fare |
+| 15 | asd-lifecycle | `feat/1.2.0-asd-lifecycle` | ✅ in `release/1.2.0` |
 | 16 | fcm-sw | — | da fare |
 | 17 | tooling | — | da fare |
 
@@ -192,7 +192,7 @@ print("asd", db.associations.countDocuments({ $or: [{ slug: { $not: /^[a-z0-9][a
 
 Restituiscono solo conteggi. Se sono tutti 0, nessun documento è bloccato.
 
-**Noto, non risolto qui:** la pagina soci chiama `DELETE /api/manager/{slug}/memberships/{id}`, che non esiste (già in 1.1.1: la cancellazione di un socio risponde 404). Da decidere se aggiungerla, con la gestione del ciclo di vita dei dati (`asd-lifecycle`).
+**Noto, non risolto qui:** la pagina soci chiamava `DELETE /api/manager/{slug}/memberships/{id}`, che non esiste (già in 1.1.1: 404). Risolto con l'intervento 15 («Chiudi tessera»).
 
 **Verifica:**
 - Come manager: creare, modificare, pubblicare ed eliminare un evento; creare e modificare un generatore e lanciare il rolling manuale; creare e modificare un socio, rigenerarne il codice.
@@ -360,3 +360,18 @@ Stati e comandi utili in [primo-avvio.md](primo-avvio.md#coda-email-120).
 **Compatibilità con i dati di produzione:** ✅ nessuna migrazione. Le email già in coda (`pending`) vengono inviate come prima; quelle già `failed` della 1.1.x (ad esempio gli inviti ai soci con il destinatario cifrato) **non** vengono ritentate da sole: vanno reinviate dal pannello.
 
 **Verifica:** i test simulano Resend in tutti i casi. Non provata dal vivo per non inviare email reali; in sviluppo, con `RESEND_TEST_RECIPIENT`, si può inviare un invito e controllare in `email_queue` lo stato `sent`.
+
+## 15 — ASD archiviate e tessere chiuse (1.2.0)
+
+Dal pannello non si cancella più nulla in modo definitivo. Dettagli in [accessi-e-autorizzazioni.md](accessi-e-autorizzazioni.md#ciclo-di-vita-asd-archiviate-e-tessere-chiuse-120).
+
+- **ASD:** «Elimina» (che cancellava eventi, soci e manager ma lasciava orfani generatori, file ed email in coda) diventa **«Archivia»**. L'ASD archiviata sparisce da pagine e API pubbliche, i manager non la gestiscono (403), i generatori si fermano; i dati restano e l'admin la **riattiva** con un clic. La `DELETE` dell'ASD non esiste più.
+- **Soci:** il cestino della pagina soci (che chiamava un'API inesistente) diventa **«Chiudi tessera»**: la validità finisce oggi, la tessera resta nello storico. Una tessera già scaduta non viene allungata.
+- **Socio con tessera chiusa o scaduta:** l'app lo riporta a visitatore (vede comunque gli eventi pubblici); se la tessera viene rinnovata, viene riconosciuto di nuovo senza reinserire il codice.
+- `closeMembership` è pronta per la futura procedura di aggiornamento periodico dell'elenco soci (chiudere chi ha lasciato l'ASD).
+
+**Utenti:** l'admin vede «Archivia»/«Riattiva» al posto del cestino; il manager vede «Chiudi tessera» (solo sulle tessere ancora valide).
+
+**Compatibilità con i dati di produzione:** ✅ nessuna migrazione: le ASD esistenti non hanno `archived_at` e restano attive. Un socio con la tessera già scaduta, che prima restava «socio verificato» nell'app, ora torna visitatore (in produzione oggi non ci sono soci).
+
+**Verifica (provata dal vivo):** ASD di prova archiviata: API pubblica e pagina `/<slug>/events` 404, nell'elenco admin in grigio con la data; riattivata: di nuovo 200. Tessera chiusa: il socio non è più riconosciuto; richiudendo «era già scaduta»; rinnovata: riconosciuto di nuovo con la stessa sessione.

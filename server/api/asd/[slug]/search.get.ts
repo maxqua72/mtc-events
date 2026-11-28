@@ -26,7 +26,7 @@ export default defineEventHandler(async (event) => {
   }
 
   const db = await getDb()
-  const asd = await db.collection('associations').findOne({ slug })
+  const asd = await db.collection('associations').findOne({ slug, ...ACTIVE_ASD })
   if (!asd) {
     throw createError({ statusCode: 404, message: 'Associazione non trovata' })
   }

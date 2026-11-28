@@ -11,7 +11,7 @@ export default defineEventHandler(async (event) => {
   const { token } = await validateBody(event, fcmTokenSchema)
   const db = await getDb()
 
-  const asd = typeof slug === 'string' && slug ? await db.collection('associations').findOne({ slug }) : null
+  const asd = typeof slug === 'string' && slug ? await db.collection('associations').findOne({ slug, ...ACTIVE_ASD }) : null
   if (!asd) throw createError({ statusCode: 404, statusMessage: 'Associazione non trovata' })
 
   // 1. Socio di questa ASD

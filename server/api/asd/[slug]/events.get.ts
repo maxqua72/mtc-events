@@ -6,7 +6,7 @@ export default defineEventHandler(async (event) => {
     now.setHours(0, 0, 0, 0) // Reset dell'ora per includere tutto l'oggi
 
     // 1. Troviamo prima l'ASD per ottenere il suo ID univoco
-    const asd = await db.collection('associations').findOne({ slug: slug })
+    const asd = await db.collection('associations').findOne({ slug: slug, ...ACTIVE_ASD })
 
     if (!asd) {
         throw createError({

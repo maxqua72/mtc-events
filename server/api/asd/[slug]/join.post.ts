@@ -24,7 +24,7 @@ export default defineEventHandler(async (event) => {
   }
 
   // 1. Recuperiamo l'ASD per validare lo slug
-  const asd = await db.collection('associations').findOne({ slug: asd_slug });
+  const asd = await db.collection('associations').findOne({ slug: asd_slug, ...ACTIVE_ASD });
   if (!asd) throw createError({ statusCode: 404, statusMessage: 'ASD non trovata' });
 
   const collectionName = role === 'MANAGER' ? 'managers' : 'memberships';

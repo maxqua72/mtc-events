@@ -22,8 +22,9 @@ export const getSessionMembershipId = async (event: H3Event, slug: string): Prom
 }
 
 /**
- * Tessera del socio in sessione per l'ASD, solo se esiste ancora, appartiene all'ASD ed è attiva.
- * Se il manager la disattiva o la cancella, il socio perde subito l'accesso.
+ * Tessera del socio in sessione per l'ASD, solo se esiste ancora, appartiene all'ASD, è attiva
+ * e non scaduta. Se il manager la disattiva o la chiude, il socio torna visitatore; se poi la
+ * rinnova, la sessione la ritrova (niente codice da reinserire).
  */
 export const getSessionMembership = async (event: H3Event, asd: { _id: any, slug: string }) => {
   const id = await getSessionMembershipId(event, asd.slug)
@@ -32,6 +33,7 @@ export const getSessionMembership = async (event: H3Event, asd: { _id: any, slug
   return await db.collection('memberships').findOne({
     _id: toObjectId(id),
     association_id: asdIdFilter(asd),
-    status: 'active'
+    status: 'active',
+    expiry_date: { $gt: new Date() }
   })
 }

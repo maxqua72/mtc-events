@@ -11,9 +11,11 @@ export default defineTask({
     const db = await getDb()
     const now = new Date()
 
+    // Generatori attivi e pubblicati, escluse le ASD archiviate
     const generators = await db.collection('generators').find({
       status: 'active',
-      is_published: true
+      is_published: true,
+      association_id: { $nin: await archivedAsdIds(db) }
     }).toArray()
 
     let totalEventsCreated = 0
