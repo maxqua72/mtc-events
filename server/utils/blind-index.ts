@@ -7,7 +7,7 @@
 //
 // Chiave: BLIND_INDEX_KEY (almeno 32 caratteri) se impostata; altrimenti derivata da
 // ENCRYPTION_KEY con HKDF (chiave diversa, stesso segreto di partenza).
-// ⚠️ Se la chiave cambia, tutte le impronte vanno ricalcolate (scripts/migrations/001-email-blind-index.mjs).
+// ⚠️ Se la chiave cambia, tutte le impronte vanno ricalcolate (scripts/migrations/001-email-blind-index.mongosh.js).
 // La stessa logica è replicata nello script di migrazione: le due devono restare identiche.
 import { createHmac, hkdfSync } from 'node:crypto'
 
@@ -38,3 +38,15 @@ export const normalizeEmail = (email: unknown) => String(email ?? '').trim().toL
 /** Impronta deterministica dell'email (64 caratteri esadecimali) */
 export const emailBlindIndex = (email: unknown) =>
   createHmac('sha256', blindIndexKey()).update(normalizeEmail(email)).digest('hex')
+
+/**
+ * Tra le tessere con la stessa email (es. genitore e figlio), quella dell'utente:
+ * l'unica, oppure l'unica con lo stesso nome; altrimenti null (meglio nessuna che quella sbagliata).
+ */
+export const pickOwnMembership = <T extends { name?: unknown }>(candidates: T[], userName: unknown): T | null => {
+  if (candidates.length === 1) return candidates[0]
+  const name = String(userName ?? '').trim().toLowerCase()
+  if (!name) return null
+  const sameName = candidates.filter(m => String(m.name ?? '').trim().toLowerCase() === name)
+  return sameName.length === 1 ? sameName[0] : null
+}

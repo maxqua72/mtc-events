@@ -1,6 +1,7 @@
 // server/api/manager/[slug]/memberships/index.post.ts
 // Crea o modifica un socio. Con `_id` modifica il socio di QUESTA ASD; senza, lo crea.
-// L'email è cifrata (IV casuale): i doppioni si riconoscono dall'impronta `email_hash` (blind index).
+// Più soci possono avere la stessa email (es. genitore e figlio minore). L'email è cifrata
+// (IV casuale): per le ricerche si salva anche l'impronta `email_hash` (blind index).
 import { randomUUID, randomInt } from 'node:crypto'
 
 export default defineEventHandler(async (event) => {
@@ -12,16 +13,6 @@ export default defineEventHandler(async (event) => {
   const encryptedEmail = encrypt(body.email)
   const encryptedSurname = encrypt(body.surname)
   const emailHash = emailBlindIndex(body.email)
-
-  // Una sola tessera per email nella stessa ASD (prima il controllo cercava l'email cifrata e non trovava mai nulla)
-  const duplicate = await db.collection('memberships').findOne({
-    association_id: asdIdFilter(asd),
-    email_hash: emailHash,
-    ...(isEdit ? { _id: { $ne: toObjectId(body._id) } } : {})
-  })
-  if (duplicate) {
-    throw createError({ statusCode: 409, statusMessage: 'Esiste già un socio con questa email in questa ASD.' })
-  }
 
   const start = new Date(body.start_date)
   const expiry = new Date(body.expiry_date)
