@@ -28,6 +28,7 @@ Il piano completo e le priorità sono in `analisi-mtc-events.md` (sezioni 7 e 8)
 | 15 | asd-lifecycle | `feat/1.2.0-asd-lifecycle` | ✅ in `release/1.2.0` |
 | 16 | fcm-sw | `feat/1.2.0-fcm-sw` | ✅ in `release/1.2.0` |
 | 17 | tooling (lint, log, pagina di stato) | `feat/1.2.0-tooling` | ✅ in `release/1.2.0` |
+| — | Guida di rilascio e versione 1.2.0 | `feat/1.2.0-rilascio` | 🔄 in revisione |
 
 ---
 
@@ -416,3 +417,11 @@ Dettagli: pagina di stato in [primo-avvio.md](primo-avvio.md#controllare-che-i-c
 **Compatibilità con i dati di produzione:** ✅ nessuna migrazione. Nuova collezione `cron_runs`, creata al primo uso con un indice TTL (90 giorni). La prova email usa la coda come le altre email (tipo `test`) e conta nelle quote.
 
 **Rilascio:** facoltativo `LOG_LEVEL` (senza, in produzione vale `info`). Dopo il rilascio, aprire `/admin/stato`: tutte le voci di configurazione in verde e, entro un giorno, entrambi i cron con un'esecuzione «scheduler».
+
+---
+
+## — Guida di rilascio e versione 1.2.0
+
+Nuovo [rilascio-1.2.0.md](rilascio-1.2.0.md): tutte le azioni per la produzione raccolte dalle voci precedenti, in ordine (controlli in sola lettura, backup, variabili, nginx, scheduler, deploy, migrazione 001, verifiche, cosa cambia per gli utenti, come tornare indietro). Versione dell'app portata a `1.2.0` in `package.json`.
+
+**Compatibilità con i dati di produzione:** ✅ solo documentazione e numero di versione.
