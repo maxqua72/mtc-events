@@ -215,3 +215,13 @@ export const publishBatchSchema = z.object({ eventIds: z.array(objectIdString).m
 export const rollingSchema = z.object({ target_date: optDate })
 
 export const resourceRenameSchema = z.object({ name: z.string().trim().min(1, 'obbligatorio').max(200) })
+
+/** Token di registrazione FCM del dispositivo */
+export const fcmTokenSchema = z.object({ token: z.string().trim().min(10).max(4096) })
+
+/** Notifica di prova a un socio (pagina soci del manager) */
+export const testPushSchema = z.object({
+  membership_id: objectIdString,
+  title: z.string().trim().max(100).optional(),
+  body: z.string().trim().min(1, 'obbligatorio').max(500)
+})

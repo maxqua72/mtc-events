@@ -1,26 +1,26 @@
 // server/api/asd/[slug]/sync-status.get.ts
+// Stato della tessera del socio, letto dalla SESSIONE (1.2.0).
+// Prima il client mandava la propria email nell'header x-user-email: chiunque poteva leggere
+// la tessera di un altro, e con l'email mascherata salvata dal client il socio perdeva la tessera.
 export default defineEventHandler(async (event) => {
   const slug = getRouterParam(event, 'slug')
   const db = await getDb()
-  
-  // Per ora identifichiamo l'utente tramite email (che lo store invierà nell'header o query)
-  // In una fase successiva useremo i JWT per massima sicurezza
-  const email = getHeader(event, 'x-user-email') 
+  const asd = typeof slug === 'string' && slug ? await db.collection('associations').findOne({ slug }) : null
+  if (!asd) throw createError({ statusCode: 404, statusMessage: 'ASD non trovata.' })
 
-  const membership = await db.collection('memberships').findOne({
-    email: email?.toLowerCase(),
-    association_id: (await db.collection('associations').findOne({ slug }))?._id,
-  })
-
-  if (!membership || membership.status !== 'active') {
+  const membership = await getSessionMembership(event, asd)
+  if (!membership) {
+    // Nessuna tessera in sessione (mai attivata su questo dispositivo, o disattivata dal manager)
     return { active: false }
   }
 
   return {
     active: true,
     profile: {
+      id_membership: membership._id.toString(),
       name: membership.name,
-      email: membership.email,
+      email: maskEmail(decrypt(membership.email)),
+      start_date: membership.start_date,
       expiry_date: membership.expiry_date,
       role: 'MEMBER'
     }

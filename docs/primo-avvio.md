@@ -357,7 +357,7 @@ Note:
 
 - usa progetti Firebase separati per sviluppo e produzione;
 - in sviluppo il PWA plugin è disattivato (`pwa.disable: process.dev`), quindi l'esperienza da app installata va provata con `npm run build` seguito da `npm run preview`;
-- le push ai soci oggi non funzionano per un bug noto (vedi il punto 11).
+- in 1.1.x le push ai soci non funzionavano (token registrati con l'email mascherata, ricerca su email cifrata): risolto nella 1.2.0.
 
 ---
 
@@ -391,11 +391,12 @@ Tutti questi problemi sono documentati nell'analisi. Quelli ancora aperti verran
 |---|---|
 | `/<slug>/join` risponde 404 con il database vuoto | Su 1.1.x il login dell'admin è solo nella pagina `join` di un'ASD: vedi il passo 2. Dalla 1.2.0 usa `/login`. |
 | Login con errore «Errore di connessione», e nel log del server `Command find requires authentication` | MongoDB ha l'autenticazione attiva, ma `MONGODB_URI` non contiene utente e password: usa `mongodb://utente:password@host:27017/?authSource=admin`. |
-| Errore all'attivazione di un manager o di un socio | Mancano i documenti legali attivi: vedi il passo 4. |
+| Errore all'attivazione di un manager o di un socio, oppure «Conferma e attiva» non fa nulla | Mancano i documenti legali attivi: vedi il passo 4. |
 | Dopo il cambio password obbligatorio, da `/<slug>/join`, non si resta connessi | Solo in 1.1.x: vedi il passo 1.3. Risolto nella 1.2.0. |
 | «Troppi tentativi. Riprova tra N minuti.» (429) al login o con un codice | Troppi errori dallo stesso IP (1.2.0). Si aspetta, oppure si azzerano i contatori con `db.rate_limits.deleteMany({})`. Se capita a tutti insieme, l'app è dietro un proxy e manca `TRUST_PROXY_HOPS`: vedi il passo 0. |
-| Il socio perde la tessera quando riapre l'app | `verify-token` salva l'email mascherata e `sync-status` non trova più il socio. |
-| Le push ai soci non arrivano | Stessa causa: il token FCM viene inviato insieme all'email mascherata. |
+| Il socio perde la tessera quando riapre l'app (1.1.x) | Due bug: il client sovrascriveva il profilo salvato con quello «Visitatore» del server a ogni ricaricamento, e `sync-status` cercava il socio con l'email mascherata. Risolto nella 1.2.0: il socio è riconosciuto dalla sessione. |
+| Dopo l'aggiornamento alla 1.2.0 un socio torna «Visitatore» | Tessera attivata con la 1.1.x, senza sessione sul server: reinserire una volta il codice da «Sei socio?». |
+| Le push ai soci non arrivano (1.1.x) | Token registrato con l'email mascherata e notifica di prova cercata per email cifrata. Risolto nella 1.2.0. |
 | `/<slug>/auth` e `/<slug>/membership` rispondono 404 | Pagine legacy rimosse in 1.2.0 (`cleanup-legacy`): il socio entra solo da `/<slug>/join`. In produzione (1.1.1) esistono ancora ma non vanno usate, come il vecchio `/login`. |
 | Un admin o un manager entrato con username e password vede «Permesso negato» sulle pagine `/<slug>/manager/...` | Il login con credenziali mette nella sessione le ASD dal vecchio campo `users.managed_asds`, non dalla collezione `managers`. I manager entrano con il codice a 9 caratteri; l'admin non ha questo problema. |
 | Inviti o notifica di prova rispondono 503 «Indirizzo pubblico non configurato» | In produzione manca `PUBLIC_BASE_URL` (1.2.0): vedi il passo 0. |

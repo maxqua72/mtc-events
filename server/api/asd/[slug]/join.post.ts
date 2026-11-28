@@ -46,9 +46,8 @@ export default defineEventHandler(async (event) => {
     filter.status = 'active'; // Solo soci attivi possono fare la join
   }
 
-  const clientIp = getRequestIP(event, { xForwardedFor: true }) 
-                 || event.node.req.socket.remoteAddress 
-                 || 'unknown';
+  // IP della connessione (o del proxy dichiarato con TRUST_PROXY_HOPS): X-Forwarded-For da solo si può falsificare
+  const clientIp = getClientIp(event);
 
   // Arricchiamo il log legale con IP e timestamp del server
   const finalLegalData = {
@@ -79,11 +78,13 @@ export default defineEventHandler(async (event) => {
     return updated;
   });
 
-  // Risposta coerente con i dati del database[cite: 1, 3]
-  return {
-    legal_acceptance: result.legal_acceptance,
-    
-  };
+  // Socio: da qui in poi il server lo riconosce dalla sessione (cookie), senza credenziali.
+  // Il manager ha già la sessione aperta da verify-token.
+  if (role === 'MEMBER') {
+    await setMemberSession(event, asd.slug, result._id);
+  }
 
-  
+  return {
+    legal_acceptance: result.legal_acceptance
+  };
 });

@@ -48,14 +48,10 @@ const syncToken = async () => {
       
       // syncToken viene chiamato sia da onMounted che dai watch, quindi è possibile che il token sia già stato sincronizzato per questa ASD.
       if (token && userStore.fcmToken !== token) {
-        // Chiamiamo l'azione dello store per il salvataggio
-        // Passiamo l'email esplicita perché il manager potrebbe avere un'email diversa dal socio
+        // Il server riconosce socio o manager dalla sessione (1.2.0): si manda solo il token
         await $fetch(`/api/asd/${asdSlug}/sync-fcm-token`, {
           method: 'POST',
-          body: { 
-            email: currentUserEmail, 
-            token: token 
-          }
+          body: { token }
         })
         
         userStore.setFcmToken(token)
