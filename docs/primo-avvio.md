@@ -54,6 +54,7 @@ Si mettono in `.env` (o `.env.local`), nella root del progetto. Il file non va m
 | `PUBLIC_BASE_URL` | sì in produzione | **1.2.0.** Indirizzo pubblico dell'app, ad esempio `https://<dominio di produzione>` (senza `/` finale). Serve a costruire i link nelle email, i QR e le notifiche. In produzione, se manca, inviti e notifiche di prova rispondono 503 e all'avvio compare `[CONFIG] PUBLIC_BASE_URL mancante`. In sviluppo, se manca, vale `http://localhost:3000`. |
 | `EMAIL_FROM_DOMAIN` | no | **1.2.0.** Dominio dei mittenti (`invito@…`, `sistema@…`). Se manca si usa quello di `PUBLIC_BASE_URL`. Deve essere verificato su Resend. |
 | `EMAIL_DAILY_LIMIT`, `EMAIL_MONTHLY_LIMIT` | no | **1.2.0.** Quote di invio, default 90 al giorno e 2800 al mese (sotto i limiti del piano gratuito di Resend). |
+| `UPLOAD_MAX_MB` | no | **1.2.0.** Dimensione massima di un file caricato, default 10. Con nginx davanti, anche `client_max_body_size` deve essere almeno così (il default di nginx è 1 MB). |
 | `RESEND_API_KEY` | per le email | Chiave API di Resend. Dalla 1.2.0 l'app parte anche senza: le email non partono e restano con stato `failed`. |
 | `RESEND_TEST_RECIPIENT` | in sviluppo | Fuori produzione **tutte** le email vengono deviate su questo indirizzo. |
 | `FIREBASE_SERVICE_ACCOUNT` | per le push | JSON del service account Firebase, su una sola riga. |
@@ -399,6 +400,9 @@ Tutti questi problemi sono documentati nell'analisi. Quelli ancora aperti verran
 | Un admin o un manager entrato con username e password vede «Permesso negato» sulle pagine `/<slug>/manager/...` | Il login con credenziali mette nella sessione le ASD dal vecchio campo `users.managed_asds`, non dalla collezione `managers`. I manager entrano con il codice a 9 caratteri; l'admin non ha questo problema. |
 | Inviti o notifica di prova rispondono 503 «Indirizzo pubblico non configurato» | In produzione manca `PUBLIC_BASE_URL` (1.2.0): vedi il passo 0. |
 | L'invito a un socio non arriva (1.1.x) | In 1.1.x il destinatario era l'email **cifrata** del socio: l'invio falliva. Risolto nella 1.2.0. |
+| Caricando un file: «Tipo di file non ammesso» (415) | Dalla 1.2.0 si accettano solo PNG, JPG, WEBP, PDF e SVG senza script, riconosciuti dal contenuto. Un file rinominato non passa. |
+| Caricando un file: 413 | File oltre `UPLOAD_MAX_MB` (default 10 MB), oppure oltre `client_max_body_size` di nginx (default 1 MB): in quel caso la risposta arriva da nginx. |
+| Un'azione risponde 403 «Origine della richiesta non ammessa» | La pagina è aperta da un indirizzo diverso da quello del server o di `PUBLIC_BASE_URL` (1.2.0). Aprire l'app dal suo indirizzo. |
 | I cron rispondono 503 | `CRON_SECRET` manca o ha meno di 16 caratteri (1.2.0): vedi il passo 8. |
 | `/api/cron/rolling` risponde 403 anche con il segreto giusto | La chiamata non arriva dalla stessa macchina (ad esempio passa da un proxy remoto): vedi il passo 8. |
 | Durante il lavoro nel pannello si finisce su `/login` o su «Permesso negato» | Comportamento voluto (1.2.0): un'API ha risposto 401 (sessione non più valida) o 403 (permesso revocato). Vedi [accessi-e-autorizzazioni.md](accessi-e-autorizzazioni.md). |
