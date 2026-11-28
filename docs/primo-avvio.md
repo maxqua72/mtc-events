@@ -381,6 +381,27 @@ Note:
 - in sviluppo il PWA plugin è disattivato (`pwa.disable: process.dev`), quindi l'esperienza da app installata va provata con `npm run build` seguito da `npm run preview`;
 - in 1.1.x le push ai soci non funzionavano (token registrati con l'email mascherata, ricerca su email cifrata): risolto nella 1.2.0.
 
+### Come funzionano (1.2.0)
+
+- **Attivazione:** il socio (o il manager) apre il profilo (icona in alto a destra) e tocca **«Attiva notifiche»**. Il permesso si chiede solo così: su iPhone una richiesta senza un tocco dell'utente viene rifiutata. Se il permesso è già concesso, l'app registra il dispositivo da sola a ogni ASD visitata.
+- **iPhone:** le notifiche web arrivano solo con l'app **installata sulla schermata Home** (iOS 16.4 o successivo) e aperta da lì; in Safari la riga «Notifiche» spiega come fare.
+- **Registrazione:** il token del dispositivo va sulla tessera del socio di quell'ASD (o sull'utente admin/manager), per ogni ASD seguita; al massimo 10 dispositivi, i più vecchi vengono dimenticati. I token che Firebase rifiuta (app disinstallata, permesso revocato) vengono tolti al primo invio.
+- **App chiusa:** le mostra lo script `/firebase-messaging-sw.js` (generato dal server con la configurazione pubblica di Firebase), caricato dal service worker della PWA. Il tocco sulla notifica apre la pagina eventi dell'ASD.
+- **Prova:** pagina soci del manager → icona campanella sul socio → messaggio. La risposta dice quanti dispositivi l'hanno ricevuta.
+
+### Procedura di prova su telefono
+
+Va fatta con la **build di produzione** (in sviluppo la PWA è disattivata), ad esempio sul server di prova o con `npm run build` e `node .output/server/index.mjs` raggiungibile in HTTPS dal telefono.
+
+1. **Android (Chrome):** apri `/<slug>/events`, installa l'app (pulsante «Installa»), aprila dall'icona, inserisci il codice socio con «Sei socio?», apri il profilo e tocca «Attiva notifiche» → consenti.
+2. **iPhone (Safari, iOS 16.4+):** apri `/<slug>/events`, Condividi → Aggiungi alla schermata Home, apri l'app **dall'icona**, inserisci il codice, profilo → «Attiva notifiche» → Consenti.
+3. Dal PC, come manager: pagina soci → campanella sul socio di prova → invia un messaggio.
+4. Controlla, per ciascun telefono:
+   - **app aperta:** compare la notifica;
+   - **app chiusa** (o telefono bloccato): compare **una sola** notifica, con il logo dell'ASD;
+   - toccandola si apre la pagina eventi dell'ASD.
+5. Disinstalla l'app da un telefono e rimanda la notifica: la risposta indica un invio fallito; al successivo il token non c'è più.
+
 ---
 
 ## 10. Indici consigliati (opzionale)

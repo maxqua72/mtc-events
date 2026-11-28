@@ -1,7 +1,7 @@
 // tests/helpers/fake-db.ts
 // Database in memoria minimo per i test degli helper e degli handler.
 // Filtri supportati: uguaglianza, `$in`, `$ne`, `$gt`, `$gte`, `$lt`, `$lte`, `$exists`, `$or`, chiavi annidate con il punto ("metadata.x").
-// Scritture: insertOne, insertMany, createIndex (finto), updateOne/updateMany ($set, $unset, $setOnInsert, $addToSet, upsert), countDocuments,
+// Scritture: insertOne, insertMany, createIndex (finto), updateOne/updateMany ($set, $unset, $setOnInsert, $addToSet, $pull, $push con $each/$slice, upsert), countDocuments,
 // findOneAndUpdate (con sort; restituisce il documento aggiornato), deleteOne.
 // Gli ObjectId sono confrontati come stringhe esadecimali.
 import { ObjectId } from 'mongodb'
@@ -52,6 +52,19 @@ export const createFakeDb = (data: Record<string, Doc[]>) => {
     for (const k of Object.keys(update.$unset || {})) {
       const keys = k.split('.'); const parent = keys.slice(0, -1).reduce((v: any, key) => v?.[key], doc)
       if (parent) delete parent[keys[keys.length - 1]]
+    }
+    for (const [k, v] of Object.entries(update.$pull || {})) {
+      const list = getPath(doc, k)
+      if (!Array.isArray(list)) continue
+      const drop = (x: any) => (v && typeof v === 'object' && Array.isArray((v as any).$in)) ? (v as any).$in.some((y: any) => same(x, y)) : same(x, v)
+      setPath(doc, k, list.filter(x => !drop(x)))
+    }
+    for (const [k, v] of Object.entries(update.$push || {})) {
+      const list = [...(getPath(doc, k) ?? [])]
+      const each = (v && typeof v === 'object' && Array.isArray((v as any).$each)) ? (v as any).$each : [v]
+      list.push(...each)
+      const slice = (v as any)?.$slice
+      setPath(doc, k, typeof slice === 'number' ? (slice < 0 ? list.slice(slice) : list.slice(0, slice)) : list)
     }
     for (const [k, v] of Object.entries(update.$addToSet || {})) {
       const list = getPath(doc, k) ?? []

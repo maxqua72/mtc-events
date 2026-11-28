@@ -69,6 +69,9 @@ export default defineEventHandler(async (event) => {
     //const response = await fbAdmin.messaging().sendEach(messages)
     const response = await fbMessaging.sendEach(messages)
 
+    // Token non più validi (app disinstallata, permesso revocato): tolti dalla tessera
+    const removed = await pruneInvalidFcmTokens(db.collection('memberships'), { _id: membership._id }, membership.fcm_tokens, response.responses)
+
     // Solo i codici d'errore: la risposta completa contiene i token dei dispositivi
     const fcmErrors = response.responses?.filter((r: any) => r.error).map((r: any) => r.error.code)
     if (fcmErrors?.length) {
@@ -79,7 +82,8 @@ export default defineEventHandler(async (event) => {
     return {
       success: true,
       sentCount: response.successCount,
-      failureCount: response.failureCount
+      failureCount: response.failureCount,
+      removedTokens: removed
     }
   } catch (error) {
     console.error('[FCM] Errore invio:', safeError(error))

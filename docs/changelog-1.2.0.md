@@ -26,7 +26,7 @@ Il piano completo e le priorità sono in `analisi-mtc-events.md` (sezioni 7 e 8)
 | 13 | rolling-fix | `feat/1.2.0-rolling-fix` | ✅ in `release/1.2.0` |
 | 14 | email-queue | `feat/1.2.0-email-queue` | ✅ in `release/1.2.0` |
 | 15 | asd-lifecycle | `feat/1.2.0-asd-lifecycle` | ✅ in `release/1.2.0` |
-| 16 | fcm-sw | — | da fare |
+| 16 | fcm-sw | `feat/1.2.0-fcm-sw` | ✅ in `release/1.2.0` |
 | 17 | tooling | — | da fare |
 
 ---
@@ -375,3 +375,21 @@ Dal pannello non si cancella più nulla in modo definitivo. Dettagli in [accessi
 **Compatibilità con i dati di produzione:** ✅ nessuna migrazione: le ASD esistenti non hanno `archived_at` e restano attive. Un socio con la tessera già scaduta, che prima restava «socio verificato» nell'app, ora torna visitatore (in produzione oggi non ci sono soci).
 
 **Verifica (provata dal vivo):** ASD di prova archiviata: API pubblica e pagina `/<slug>/events` 404, nell'elenco admin in grigio con la data; riattivata: di nuovo 200. Tessera chiusa: il socio non è più riconosciuto; richiudendo «era già scaduta»; rinnovata: riconosciuto di nuovo con la stessa sessione.
+
+## 16 — Notifiche push (1.2.0)
+
+| Prima | Ora |
+|---|---|
+| Il permesso veniva chiesto da solo all'apertura: su iPhone viene rifiutato (serve un tocco) | Pulsante **«Attiva notifiche»** nel profilo; in automatico solo se il permesso è già concesso; su iPhone senza app installata il profilo spiega come fare |
+| Il token veniva registrato solo per la prima ASD visitata | Registrato per ogni ASD seguita |
+| Ad app chiusa: notifica mostrata due volte (da Firebase e dallo script) e icona `/icon.png` inesistente | Una sola notifica, con il logo dell'ASD; il tocco apre la pagina eventi |
+| Script del service worker con Firebase 10.7.1, chiavi incollate senza escaping, risposta in cache | Firebase 12.10.0 come l'app, configurazione come JSON, `no-cache`; `www.gstatic.com` ammesso nella CSP |
+| Token accumulati per sempre, anche di app disinstallate | Al massimo 10 per tessera/utente, senza doppioni; quelli rifiutati da Firebase vengono tolti dopo l'invio |
+
+Dettagli e **procedura di prova su telefono** in [primo-avvio.md](primo-avvio.md#procedura-di-prova-su-telefono).
+
+**Utenti:** i soci (e i manager) attivano le notifiche dal profilo con un tocco, una volta per dispositivo; su iPhone serve l'app installata sulla schermata Home.
+
+**Compatibilità con i dati di produzione:** ✅ nessuna migrazione. I token già salvati restano; quelli non più validi spariscono al primo invio. In produzione oggi non ci sono soci.
+
+**Verifica:** in locale provato lo script `/firebase-messaging-sw.js` (versione, intestazioni, configurazione) e la scheda del profilo (nel browser integrato le notifiche sono bloccate: compare il messaggio di come riattivarle). La ricezione reale va provata su telefono con la procedura indicata.
