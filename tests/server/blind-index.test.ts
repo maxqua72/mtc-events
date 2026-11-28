@@ -6,7 +6,7 @@ import { ObjectId } from 'mongodb'
 import { defu } from 'defu'
 import { getRouterParam } from 'h3'
 import { createFakeDb } from '../helpers/fake-db'
-import { BLIND_INDEX_INFO, emailBlindIndex, normalizeEmail, resetBlindIndexKey } from '../../server/utils/blind-index'
+import { BLIND_INDEX_INFO, emailBlindIndex, normalizeEmail, pickOwnMembership, resetBlindIndexKey } from '../../server/utils/blind-index'
 import * as validation from '../../server/utils/validation'
 import * as memberSession from '../../server/utils/member-session'
 import { encrypt } from '../../server/utils/crypto-utils'
@@ -72,10 +72,12 @@ describe('POST /api/manager/{slug}/memberships con l\'impronta', () => {
   const ev = () => ({ path: '/x', context: { params: { slug: asd.slug }, authAsd: asd } }) as any
   const statusOf = async (p: Promise<unknown>) => { try { await p } catch (e: any) { return e.statusCode } return 200 }
 
-  it('nuovo socio con un\'email già presente nell\'ASD (anche scritta diversa): 409, nessun doppione', async () => {
-    body = { ...base, email: ' MARIO@esempio.it' }
-    expect(await statusOf((membershipPost as any)(ev()))).toBe(409)
-    expect(db.data.memberships).toHaveLength(2)
+  it('stessa email di un altro socio dell\'ASD (genitore e figlio): ammessa, stessa impronta', async () => {
+    body = { ...base, name: 'Figlio', email: ' MARIO@esempio.it' }
+    const out = await (membershipPost as any)(ev())
+    const created = db.data.memberships.find(m => String(m._id) === String(out.id))!
+    expect(db.data.memberships).toHaveLength(3)
+    expect(created.email_hash).toBe(db.data.memberships[0].email_hash)
   })
 
   it('la stessa email in un\'altra ASD è ammessa; la nuova tessera ha email_hash', async () => {
@@ -86,27 +88,36 @@ describe('POST /api/manager/{slug}/memberships con l\'impronta', () => {
     expect(created.email).not.toContain('anna')
   })
 
-  it('modifica: tenere la propria email va bene, prendere quella di un altro socio no', async () => {
+  it('modifica dell\'email: l\'impronta viene ricalcolata', async () => {
     const existing = db.data.memberships[0]
-    body = { ...base, _id: String(existing._id), email: 'mario@esempio.it' }
+    body = { ...base, _id: String(existing._id), email: 'nuova@esempio.it' }
     expect(await statusOf((membershipPost as any)(ev()))).toBe(200)
+    expect(existing.email_hash).toBe(emailBlindIndex('nuova@esempio.it'))
+  })
 
-    db.data.memberships.push({ _id: new ObjectId(), association_id: asd._id, name: 'Luca', email: encrypt('luca@esempio.it'), email_hash: emailBlindIndex('luca@esempio.it') })
-    body = { ...base, _id: String(existing._id), email: 'luca@esempio.it' }
-    expect(await statusOf((membershipPost as any)(ev()))).toBe(409)
+  it('pickOwnMembership: l\'unica tessera, oppure l\'unica con lo stesso nome, altrimenti nessuna', () => {
+    const padre = { name: 'Mario' }
+    const figlio = { name: 'Luca' }
+    expect(pickOwnMembership([padre], 'Chiunque')).toBe(padre)
+    expect(pickOwnMembership([padre, figlio], ' mario ')).toBe(padre)
+    expect(pickOwnMembership([padre, figlio], 'Giulia')).toBeNull()
+    expect(pickOwnMembership([padre, { name: 'Mario' }], 'Mario')).toBeNull()
+    expect(pickOwnMembership([], 'Mario')).toBeNull()
   })
 })
 
 describe('verify-token del manager che è anche socio', () => {
-  it('trova la tessera dall\'impronta dell\'email e la mette in sessione', async () => {
+  it('trova la sua tessera (anche se l\'email è condivisa con il figlio) e la mette in sessione', async () => {
     const asd = { _id: new ObjectId(), slug: 'circolo', name: 'Circolo' }
     const user = { _id: new ObjectId(), email: 'mgr@esempio.it', name: 'Mgr' }
-    const card = { _id: new ObjectId(), association_id: asd._id, status: 'active', email: encrypt('mgr@esempio.it'), email_hash: emailBlindIndex('mgr@esempio.it'), start_date: new Date(), expiry_date: new Date() }
+    const card = { _id: new ObjectId(), association_id: asd._id, name: 'Mgr', status: 'active', email: encrypt('mgr@esempio.it'), email_hash: emailBlindIndex('mgr@esempio.it'), start_date: new Date(), expiry_date: new Date() }
+    // il figlio usa la stessa email del manager
+    const childCard = { ...card, _id: new ObjectId(), name: 'Figlio' }
     const db = createFakeDb({
       associations: [asd],
       managers: [{ _id: new ObjectId(), user_id: user._id, association_id: asd._id, manager_token: 'ABCDEFGHJ' }],
       users: [user],
-      memberships: [card]
+      memberships: [childCard, card]
     })
     let session: any = {}
     vi.stubGlobal('getDb', async () => db)
@@ -118,6 +129,7 @@ describe('verify-token del manager che è anche socio', () => {
     vi.stubGlobal('maskEmail', (e: string) => e)
     vi.stubGlobal('encrypt', encrypt)
     vi.stubGlobal('emailBlindIndex', emailBlindIndex)
+    vi.stubGlobal('pickOwnMembership', pickOwnMembership)
     vi.stubGlobal('getUserSession', async () => session)
     vi.stubGlobal('setUserSession', async (_e: any, data: any) => { session = defu(data, session) })
     for (const [name, fn] of Object.entries({ ...memberSession, ...validation })) vi.stubGlobal(name, fn)
