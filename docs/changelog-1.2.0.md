@@ -113,4 +113,9 @@ db.associations.aggregate([{ $project: { k: { $objectToArray: "$$ROOT" } } }, { 
 
 Restituiscono solo i **nomi** dei campi e quanti documenti li hanno, non i valori.
 
+**Esito sul DB di produzione (28/11/2026):** ✅ compatibile, nessun campo mostrato dalle pagine pubbliche resta fuori.
+
+- Eventi (48): tutti i campi sono nella whitelist tranne `asd_slug` (22), `association_id`, `generator_id` (26), `status` (26), `created_at`, `updated_at`. Sono campi interni: nessuna pagina pubblica li legge dall'evento (`asd_slug` lo invia il form di creazione, `status` lo copia il generatore).
+- ASD (1): tutti nella whitelist tranne `created_at`, `updated_at` e `managers`. `managers` è un array salvato nel documento dell'ASD e in 1.1.1 esce da `GET /api/asd/{slug}` a chiunque. Il pannello admin non ne ha bisogno: lo ricostruisce da `GET /api/admin/associations`. Con la 1.2.0 non esce più.
+
 **Verifica:** `curl http://localhost:3000/api/asd/<slug>` e `/api/asd/<slug>/events`: nessun `association_id`, `created_at` o campo interno; le pagine `/<slug>/events` e `/<slug>/events/<id>` mostrano titolo, data, luogo, contatti e immagine come prima.
