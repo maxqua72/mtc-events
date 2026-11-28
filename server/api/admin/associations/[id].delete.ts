@@ -1,15 +1,8 @@
 // server/api/admin/associations/[id].delete.ts
-import { ObjectId } from 'mongodb'
 
 export default defineEventHandler(async (event) => {
-  const id = getRouterParam(event, 'id')
+  const asdObjectId = routeObjectId(event, 'id', 'ID ASD')
   const db = await getDb()
-
-  if (!id || !ObjectId.isValid(id)) {
-    throw createError({ statusCode: 400, statusMessage: 'ID ASD non valido' })
-  }
-
-  const asdObjectId = new ObjectId(id)
 
   // 1. Rimuoviamo i legami dei MANAGER
   await db.collection('managers').deleteMany({ association_id: asdObjectId })

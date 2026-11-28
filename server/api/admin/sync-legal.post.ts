@@ -11,13 +11,8 @@ export default defineEventHandler(async (event) => {
   const db = await getDb()
   if (!db) throw createError({ statusCode: 500, statusMessage: 'Database non disponibile' });
 
-  const body = await readBody(event);
-  const { type, version } = body; // es: type: 'terms', version: '1.0'
-
-
-  if (!type || !version) {
-    throw createError({ statusCode: 400, statusMessage: 'Tipo documento e versione sono obbligatori' });
-  }
+  // type e version finiscono nel percorso del file: solo valori ammessi (niente ../)
+  const { type, version } = await validateBody(event, legalSyncSchema); // es: type: 'terms', version: '1.0'
 
   // 2. Costruzione dei percorsi secondo la nuova struttura affiancata
   const versionSlug = version.replace(/\./g, '_');

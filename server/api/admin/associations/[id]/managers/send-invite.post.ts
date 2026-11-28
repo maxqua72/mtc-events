@@ -1,22 +1,16 @@
 import { ObjectId } from 'mongodb'
 
 export default defineEventHandler(async (event) => {
-  const asdId = getRouterParam(event, 'id')
-  const body = await readBody(event)
-  const email = body?.email?.toLowerCase().trim()
-  const force_queue = body?.force_queue || false
+  const asdId = routeObjectId(event, 'id', 'ID ASD')
+  const { email, force_queue = false } = await validateBody(event, emailOnlySchema)
 
   const db = await getDb()
   const isDev = process.env.NODE_ENV !== 'production'
 
-  if (!asdId || !email) {
-    throw createError({ statusCode: 400, message: 'ID ASD o Email mancanti' })
-  }
-
   // 1. Recupero dati (User, ASD, Ruolo Manager e Statistiche Email)
   const [user, asd, stats] = await Promise.all([
     db.collection('users').findOne({ email }),
-    db.collection('associations').findOne({ _id: new ObjectId(asdId) }),
+    db.collection('associations').findOne({ _id: asdId }),
     getEmailStats(db) 
   ])
 
