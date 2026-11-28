@@ -4,6 +4,7 @@
 |---|---|
 | [primo-avvio.md](primo-avvio.md) | Configurazione da database vuoto: variabili d'ambiente, admin, ASD, documenti legali, manager, soci, cron, push, indici, problemi noti. |
 | [accessi-e-autorizzazioni.md](accessi-e-autorizzazioni.md) | Ruoli, come entra ciascuno, sessione, regole di autorizzazione lato server e client, mappa delle pagine. |
+| [log.md](log.md) | Cosa si può scrivere nei log, come registrare un errore (`safeError`), controllo automatico. |
 | [test.md](test.md) | Come eseguire e scrivere i test automatici (`npm test`). |
 | [changelog-1.2.0.md](changelog-1.2.0.md) | Stato degli interventi della 1.2.0 e degli hotfix, con impatto e compatibilità con i dati di produzione. |
 | `analisi-mtc-events.md` | Analisi di sicurezza e piano di intervento (documento di lavoro, **solo locale**: escluso da git tramite `.gitignore`). |
