@@ -36,6 +36,7 @@ tests/
     auth-middleware.test.ts middleware server/middleware/auth.ts
     cron-auth.test.ts       protezione dei cron (server/utils/cron-auth.ts)
     public-api.test.ts      campi pubblici di ASD ed eventi (server/utils/public-fields.ts e due handler)
+    rate-limit.test.ts      limiti ai tentativi, IP del client, codici casuali, password, login e cambio password
     crypto-utils.test.ts    cifratura, mascheramento, hash password (server/utils/crypto-utils.ts)
   app/
     api-auth-errors.test.ts gestione client dei 401/403 (app/utils/api-auth-errors.ts)
@@ -51,6 +52,8 @@ Nitro rende **globali** alcune funzioni (auto-import): `getDb`, `getUserSession`
 - Nei singoli test si usa `vi.stubGlobal(...)` per `getDb` (con `createFakeDb`) e `getUserSession` (utente della sessione a scelta). `restoreMocks: true` in `vitest.config.ts` ripulisce i mock tra un test e l'altro.
 - `ENCRYPTION_KEY` di test è impostata in `tests/setup.ts` **prima** che venga importato `crypto-utils.ts`, che la legge al caricamento.
 
+Il rate limit usa MongoDB; nei test si passa `memoryRateLimitStore()` (opzione `store` di `withRateLimit`, `assertRateLimit`, `recordRateLimitFailure`, `resetRateLimit`), come in `rate-limit.test.ts`.
+
 `createFakeDb` supporta solo `collection(nome).findOne(filtro)` con uguaglianza semplice; gli `ObjectId` sono confrontati come stringhe. Se un nuovo test ha bisogno di altro (`find`, `aggregate`, operatori `$in`...), estendere l'helper oppure valutare `mongodb-memory-server` (MongoDB reale in memoria, non ancora installato).
 
 ## Cosa è coperto
@@ -62,9 +65,10 @@ Nitro rende **globali** alcune funzioni (auto-import): `getDb`, `getUserSession`
 | `cron-auth.test.ts` (14 test) | Segreto corretto; `bearer` minuscolo; 401 senza header, con segreto sbagliato, troncato, allungato o senza `Bearer`; 503 con `CRON_SECRET` mancante, vuoto o corto (anche `Bearer undefined`); indirizzo locale dal socket (`127.0.0.1`, `::1`, `::ffff:127.0.0.1`); `X-Forwarded-For` falsificato ignorato; in sviluppo conta solo l'ultimo valore dell'header. |
 | `api-auth-errors.test.ts` (7 test) | Solo 401/403 e solo API admin/manager; destinazione del 401 secondo la pagina (admin → `/login?redirect=`, manager → `/<slug>/join`); 403 → «Permesso negato»; URL assoluti, `Request`, slash doppi e maiuscole. |
 | `public-api.test.ts` (9 test) | `toPublicAsd`/`toPublicEvent` tengono solo i campi in whitelist; gli handler `GET /api/asd/{slug}` e `GET /api/events/{id}` non restituiscono campi riservati, nemmeno al manager che vede una bozza; 404 per ASD inesistente e bozza vista da altri; 400 per ID non valido. |
+| `rate-limit.test.ts` (22 test) | 429 dopo il limite di errori con `Retry-After`; i successi e gli errori 500 non contano; scadenza della finestra e azzeramento; limiti separati per IP; IP dal socket, da `X-Forwarded-For` solo con `TRUST_PROXY_HOPS`; codici soci e manager sull'alfabeto leggibile; policy e verifica della password; handler di login e cambio password: niente `temp_token`, sessione aperta, 400 con operatori Mongo, 429 dopo 5 errori anche con la password giusta, stessa risposta per utente inesistente e password sbagliata, contatori condivisi. |
 | `crypto-utils.test.ts` (7 test) | encrypt/decrypt reversibili, IV casuale, formato `iv:tag:testo`, dati in chiaro passano invariati, dato manomesso rifiutato, mascheramento email/cognome, hash password compatibile con il login. |
 
-Totale: 74 test.
+Totale: 96 test.
 
 **Testare un handler di API.** Si importa il file (`import handler from '../../server/api/...'`) e lo si chiama con un evento finto: `await handler(fakeEvent('/percorso'))`. Le funzioni globali che usa (`getDb`, `getRouterParam`, `getSessionDbUser`, le funzioni di `server/utils`...) vanno simulate con `vi.stubGlobal`. Esempio: `tests/server/public-api.test.ts`.
 
