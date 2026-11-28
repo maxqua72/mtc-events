@@ -55,6 +55,7 @@ Si mettono in `.env` (o `.env.local`), nella root del progetto. Il file non va m
 | `EMAIL_FROM_DOMAIN` | no | **1.2.0.** Dominio dei mittenti (`invito@…`, `sistema@…`). Se manca si usa quello di `PUBLIC_BASE_URL`. Deve essere verificato su Resend. |
 | `EMAIL_DAILY_LIMIT`, `EMAIL_MONTHLY_LIMIT` | no | **1.2.0.** Quote di invio, default 90 al giorno e 2800 al mese (sotto i limiti del piano gratuito di Resend). |
 | `BLIND_INDEX_KEY` | no | **1.2.0.** Chiave (almeno 32 caratteri) per l'impronta dell'email dei soci (`email_hash`). Se manca è derivata da `ENCRYPTION_KEY`. Se la imposti o la cambi dopo aver inserito soci, rilancia la migrazione 001 con `MIGRATION_APPLY=1`. |
+| `APP_TIMEZONE` | no | **1.2.0.** Fuso orario del calendario delle ASD per gli eventi ricorrenti (giorni della settimana, «oggi»). Default `Europe/Rome`, indipendente dal fuso del server. |
 | `UPLOAD_MAX_MB` | no | **1.2.0.** Dimensione massima di un file caricato, default 10. Con nginx davanti, anche `client_max_body_size` deve essere almeno così (il default di nginx è 1 MB). |
 | `RESEND_API_KEY` | per le email | Chiave API di Resend. Dalla 1.2.0 l'app parte anche senza: le email non partono e restano con stato `failed`. |
 | `RESEND_TEST_RECIPIENT` | in sviluppo | Fuori produzione **tutte** le email vengono deviate su questo indirizzo. |
@@ -294,7 +295,11 @@ Tutte queste operazioni si fanno dalla dashboard del manager, `/<slug>/manager/�
 
 - **Risorse** (`resources`): carica immagini e locandine, che vengono salvate in GridFS.
 - **Eventi** (`events`): crea un evento e pubblicalo. Gli eventi pubblicati sono visibili a tutti, senza login, su `/<slug>/events`.
-- **Generatori** (`generators`): modelli di eventi ricorrenti, che il task `rolling` trasforma in eventi (vedi il passo 8).
+- **Generatori** (`generators`): modelli di eventi ricorrenti, che il task `rolling` trasforma in eventi (vedi il passo 8). Dalla 1.2.0:
+  - `start_date` / `end_date` del generatore sono il **periodo di validità**: nessun evento prima dell'inizio né dopo la fine, e mai nel passato;
+  - ogni evento dura un giorno, con gli orari e il programma del generatore (le date del programma diventano quella dell'evento);
+  - **Giorni di generazione** (`rolling_days`): fin dove arriva la «scorta» di eventi da oggi; **Anticipo** (`rolling_trigger_days`): il task notturno rigenera quando mancano questi giorni alla fine della scorta; i pulsanti di rolling manuale generano subito;
+  - un rolling ripetuto (manuale e notturno insieme, o due clic) non crea doppioni.
 - **Soci** (`memberships`): inserisci nome, cognome ed email. Email e cognome vengono cifrati con `ENCRYPTION_KEY`.
   - Con **Invia invito**, il socio riceve un'email con un codice di 6 caratteri, il link e il QR.
   - In sviluppo l'email arriva comunque a `RESEND_TEST_RECIPIENT`.
