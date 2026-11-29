@@ -9,11 +9,28 @@
           </p>
           <ul class="space-y-1">
             <li>
+              <!-- exact: su /admin/legal non deve risultare attiva anche questa voce -->
               <NuxtLink to="/admin"
                 class="flex items-center gap-3 px-3 py-2.5 rounded-md text-sm font-black text-white bg-white/5 hover:bg-white/10 transition-all border border-white/5"
-                active-class="!text-chess-gold !border-chess-gold/50 shadow-lg shadow-black/20">
+                exact-active-class="!text-chess-gold !border-chess-gold/50 shadow-lg shadow-black/20">
                 <Icon name="fa6-solid:screwdriver-wrench" size="14" />
                 <span>Gestione ASD</span>
+              </NuxtLink>
+            </li>
+            <li>
+              <NuxtLink to="/admin/legal"
+                class="flex items-center gap-3 px-3 py-2.5 rounded-md text-sm font-black text-white bg-white/5 hover:bg-white/10 transition-all border border-white/5"
+                active-class="!text-chess-gold !border-chess-gold/50 shadow-lg shadow-black/20">
+                <Icon name="fa6-solid:file-contract" size="14" />
+                <span>Documenti legali</span>
+              </NuxtLink>
+            </li>
+            <li>
+              <NuxtLink to="/admin/stato"
+                class="flex items-center gap-3 px-3 py-2.5 rounded-md text-sm font-black text-white bg-white/5 hover:bg-white/10 transition-all border border-white/5"
+                active-class="!text-chess-gold !border-chess-gold/50 shadow-lg shadow-black/20">
+                <Icon name="fa6-solid:heart-pulse" size="14" />
+                <span>Stato del server</span>
               </NuxtLink>
             </li>
           </ul>
@@ -68,12 +85,8 @@ const route = useRoute()
 const userStore = useUserStore()
 const asdSlug = computed(() => route.params.asd_slug)
 
-console.log(`[UI RENDER] 🖥️ Componente montato. IsAdmin: ${userStore.isAdmin}, IsManager per ${asdSlug.value}: ${userStore.isManager(asdSlug.value)}`);
+debugLog(`[UI RENDER] 🖥️ Componente montato. IsAdmin: ${userStore.isAdmin}, IsManager per ${asdSlug.value}: ${userStore.isManager(asdSlug.value)}`);
 
-// Monitoriamo in tempo reale se il valore cambia di colpo causando il flicker
-watch(() => userStore.auth, (newAuth) => {
-  console.log(`[UI WATCH] 🔄 L'oggetto auth dello store è CAMBIATO! Nuovo valore:`, newAuth);
-}, { deep: true })
 
 const isAdmin = computed(() => {
   // Gestiamo sia il booleano che la stringa per sicurezza [cite: 2026-02-07]

@@ -1,21 +1,14 @@
-import { GridFSBucket, ObjectId } from 'mongodb'
+import { GridFSBucket } from 'mongodb'
 
 export default defineEventHandler(async (event) => {
-  const slug = getRouterParam(event, 'slug')
-  const id = getRouterParam(event, 'id')
-
-  if (!slug || !id || !ObjectId.isValid(id)) {
-    throw createError({ statusCode: 400, statusMessage: 'Parametri non validi' })
-  }
-
+  const id = routeObjectId(event, 'id', 'ID risorsa')
+  const asd = await getManagedAsd(event)
   const db = await getDb()
-  const asd = await db.collection('associations').findOne({ slug })
-  if (!asd) throw createError({ statusCode: 404 })
 
   // 1. VERIFICA PROPRIETÀ: Cerchiamo il file nel DB verificando che l'ASD sia corretta
   const file = await db.collection('resources.files').findOne({ 
-    _id: new ObjectId(id),
-    "metadata.association_id": asd._id 
+    _id: id,
+    "metadata.association_id": asdIdFilter(asd)
   })
 
   if (!file) {
@@ -29,7 +22,7 @@ export default defineEventHandler(async (event) => {
   const bucket = new GridFSBucket(db, { bucketName: 'resources' })
   
   // bucket.delete rimuove sia il record in .files che tutti i blocchi in .chunks
-  await bucket.delete(new ObjectId(id))
+  await bucket.delete(id)
 
   return { success: true }
 })

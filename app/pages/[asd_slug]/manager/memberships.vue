@@ -14,7 +14,7 @@ const isManagerOfAsd = computed(() => {
 })
 const isReadOnlyAdmin = computed(() => isAdmin.value && !isManagerOfAsd.value)
 
-console.log(`[DEBUG] isAdmin: ${isAdmin.value} - isManagerOfAsd: ${isManagerOfAsd.value} - isReadOnlyAdmin: ${isReadOnlyAdmin.value}`)
+debugLog(`[DEBUG] isAdmin: ${isAdmin.value} - isManagerOfAsd: ${isManagerOfAsd.value} - isReadOnlyAdmin: ${isReadOnlyAdmin.value}`)
 
 // Recuperiamo prima le info dell'ASD per avere l'ID
 const { data: asd } = await useFetch(`/api/asd/${asd_slug}`)
@@ -55,11 +55,17 @@ const openPushModal = (member) => {
   showPushModal.value = true
 }
 
-const deleteMember = async (id) => {
+// Chiusura della tessera (1.2.0): la validità finisce oggi, nessuna cancellazione.
+// Per riaprirla basta modificarne la scadenza.
+const closeMember = async (member) => {
   if (isReadOnlyAdmin.value) return // 🛡️ Blocco di sicurezza
-  if (confirm('Rimuovere definitivamente questo socio?')) {
-    await $fetch(`/api/manager/${asd_slug}/memberships/${id}`, { method: 'DELETE' })
+  if (!confirm(`Chiudere la tessera di ${member.name}?\n\nLa validità finisce oggi e il socio torna visitatore nell'app. La tessera resta nell'elenco: per riaprirla basta modificarne la scadenza.`)) return
+  try {
+    const res = await $fetch(`/api/manager/${asd_slug}/memberships/${member._id}/close`, { method: 'POST' })
+    if (res.alreadyExpired) alert('La tessera era già scaduta.')
     refresh()
+  } catch (e) {
+    alert(e.data?.statusMessage || 'Errore durante la chiusura della tessera.')
   }
 }
 
@@ -251,8 +257,8 @@ const sendTestPush = async (member) => {
                 <button @click="openModal(m)" class="text-gray-400 hover:text-chess-gold">
                   <Icon name="fa6-solid:pen" />
                 </button>
-                <button @click="deleteMember(m._id)" class="text-gray-400 hover:text-red-500">
-                  <Icon name="fa6-solid:trash" />
+                <button v-if="new Date(m.expiry_date) > new Date()" @click="closeMember(m)" title="Chiudi tessera" class="text-gray-400 hover:text-red-500">
+                  <Icon name="fa6-solid:user-slash" />
                 </button>
               </div>
             </td>

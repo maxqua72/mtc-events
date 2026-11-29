@@ -28,17 +28,31 @@ const editAsd = (asd) => {
     showAsdModal.value = true
 }
 
-const deleteAsd = async (id) => {
-    if (confirm('ATTENZIONE: Eliminando l\'ASD verranno cancellati anche tutti i suoi eventi, manager e soci. Procedere?')) {
-        await $fetch(`/api/admin/associations/${id}`, { method: 'DELETE' })
+// Archiviazione (1.2.0) al posto della cancellazione: nessun dato viene perso, si può riattivare
+const archiveAsd = async (asd) => {
+    if (!confirm(`Archiviare "${asd.name}"?\n\nL'ASD sparisce dalle pagine pubbliche, i manager non possono più gestirla e gli eventi ricorrenti si fermano. Nessun dato viene cancellato: si può riattivare in qualsiasi momento.`)) return
+    try {
+        await $fetch(`/api/admin/associations/${asd._id}/archive`, { method: 'POST' })
         refresh()
+    } catch (e) {
+        alert(e.data?.statusMessage || 'Errore durante l\'archiviazione.')
+    }
+}
+
+const restoreAsd = async (asd) => {
+    if (!confirm(`Riattivare "${asd.name}"? Tornerà visibile e gestibile dai suoi manager.`)) return
+    try {
+        await $fetch(`/api/admin/associations/${asd._id}/restore`, { method: 'POST' })
+        refresh()
+    } catch (e) {
+        alert(e.data?.statusMessage || 'Errore durante la riattivazione.')
     }
 }
 
 
 // --- Logica MANAGER ---
 const handleAddManager = (asd) => {
-    console.log("Aggiunta manager per ASD:", asd._id);
+    debugLog("Aggiunta manager per ASD:", asd._id);
     asdForManager.value = asd
     showManagerModal.value = true
 }
@@ -74,15 +88,22 @@ const closeEditModal = () => {
                 <h2 class="text-xl font-black text-chess-dark uppercase tracking-tight">Gestione Associazioni</h2>
                 <p class="text-xs text-gray-500 mt-1">Configura le ASD e assegna i MANAGER globali.</p>
             </div>
-            <button @click="openCreateModal"
-                class="bg-chess-dark text-chess-gold px-6 py-3 rounded-lg text-[11px] font-black uppercase tracking-widest hover:scale-105 transition-all shadow-lg flex items-center gap-2">
-                <Icon name="fa6-solid:plus" size="14" /> Nuova ASD
-            </button>
+            <div class="flex items-center gap-3">
+                <!-- Raggiungibile anche da mobile, dove la sidebar non c'è -->
+                <NuxtLink to="/admin/legal"
+                    class="border border-gray-300 text-chess-dark px-4 py-3 rounded-lg text-[11px] font-black uppercase tracking-widest hover:bg-gray-50 transition-all flex items-center gap-2">
+                    <Icon name="fa6-solid:file-contract" size="14" /> Documenti legali
+                </NuxtLink>
+                <button @click="openCreateModal"
+                    class="bg-chess-dark text-chess-gold px-6 py-3 rounded-lg text-[11px] font-black uppercase tracking-widest hover:scale-105 transition-all shadow-lg flex items-center gap-2">
+                    <Icon name="fa6-solid:plus" size="14" /> Nuova ASD
+                </button>
+            </div>
         </div>
 
         <div v-if="associations?.length > 0" class="grid grid-cols-1 xl:grid-cols-2 gap-6">
             <AsdCard v-for="asd in associations" :key="asd._id" :asd="asd" 
-                @edit="editAsd" @delete="deleteAsd"
+                @edit="editAsd" @archive="archiveAsd" @restore="restoreAsd"
                 @add-manager="handleAddManager" 
                 @remove-manager="handleRemoveManager" 
                 @edit-manager="handleEditManager" />

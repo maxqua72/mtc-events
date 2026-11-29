@@ -5,7 +5,7 @@ export default defineEventHandler(async (event) => {
   const db = await getDb()
   
   // Qui dovresti chiamare il tuo database MongoDB
-  const asd = await db.collection('associations').findOne({ slug: slug })
+  const asd = await db.collection('associations').findOne({ slug: slug, ...ACTIVE_ASD })
 
   if (!asd) {
     throw createError({

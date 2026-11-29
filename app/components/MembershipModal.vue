@@ -91,7 +91,7 @@ const handleRegenerate = async () => {
       }
     } catch (e) {
       alert("Errore nella rigenerazione dei token")
-      console.log(e)
+      debugLog(e)
     } finally {
       isSubmitting.value = false
     }

@@ -1,30 +1,17 @@
-
+// server/api/manager/[slug]/send-test-push.post.ts
+// Notifica di prova del manager a un socio della sua ASD (scelto per ID, non per email).
 export default defineEventHandler(async (event) => {
-  //const { slug } = event.context.params
-  const slug = getRouterParam(event, 'slug') // Restituisce string | undefined
+  const { membership_id, title, body: messageBody } = await validateBody(event, testPushSchema)
 
-  if (!slug) {
-    throw createError({ statusCode: 400, message: 'Slug mancante' })
-  }
-  const body = await readBody(event)
-  const { email, title, body: messageBody } = body
+  // 1. Indirizzo pubblico dalla configurazione, per trasformare i percorsi relativi in assoluti
+  const baseUrl = getPublicBaseUrl()
 
-  // 1. Determiniamo il dominio base per trasformare il percorso relativo in assoluto
-  const protocol = process.env.NODE_ENV === 'production' ? 'https' : 'http'
-  const host = getRequestHost(event) // Helper di H3 per ottenere il dominio corrente
-  const baseUrl = `${protocol}://${host}`
-
-  console.log('Base URL determinato:', baseUrl)
-  console.log('ASD :', slug)
 
   const db = await getDb()
 
-  // 2. Recuperiamo l'ASD per il logo
-  const asd = await db.collection('associations').findOne({ slug: slug })
-
-  if (!asd) {
-    throw createError({ statusCode: 404, message: 'ASD non trovata' })
-  }
+  // 2. ASD della rotta (già verificata dal middleware di autorizzazione)
+  const asd = await getManagedAsd(event)
+  const slug = asd.slug
 
   // 3. Costruiamo l'URL assoluto del logo
   let asdLogo = `${baseUrl}/favicon.ico` // Fallback
@@ -35,12 +22,11 @@ export default defineEventHandler(async (event) => {
       : `${baseUrl}${asd.logo_url}`
   }
   //asdLogo = 'https://cdn-icons-png.flaticon.com/512/190/190411.png'
-  console.log('ASD Logo URL:', asdLogo)
 
-  // 1. Recuperiamo la membership per avere i token
+  // 1. Socio di questa ASD, per ID (l'email nel DB è cifrata: la ricerca per email non trovava nessuno)
   const membership = await db.collection('memberships').findOne({
-    email: email.toLowerCase(),
-    association_id: asd._id
+    _id: toObjectId(membership_id),
+    association_id: asdIdFilter(asd)
   })
 
   if (!membership || !membership.fcm_tokens || membership.fcm_tokens.length === 0) {
@@ -78,26 +64,29 @@ export default defineEventHandler(async (event) => {
   }))
 
   try {
-    console.log('Tipo di fbAdmin:', typeof fbAdmin)
-    console.log('Funzioni disponibili:', Object.keys(fbAdmin))
     //const messaging = fbAdmin.messaging()
     // Invio massivo (multicast)
     //const response = await fbAdmin.messaging().sendEach(messages)
     const response = await fbMessaging.sendEach(messages)
 
-    console.log('Risposta invio FCM:', response)
-    if (response.responses?.[0]?.error) {
-      console.log('Dettaglio Errore FCM:', JSON.stringify(response.responses[0].error, null, 2))
+    // Token non più validi (app disinstallata, permesso revocato): tolti dalla tessera
+    const removed = await pruneInvalidFcmTokens(db.collection('memberships'), { _id: membership._id }, membership.fcm_tokens, response.responses)
+
+    // Solo i codici d'errore: la risposta completa contiene i token dei dispositivi
+    const fcmErrors = response.responses?.filter((r: any) => r.error).map((r: any) => r.error.code)
+    if (fcmErrors?.length) {
+      console.warn('[FCM] Invio di prova con errori:', fcmErrors.join(', '))
     }
 
 
     return {
       success: true,
       sentCount: response.successCount,
-      failureCount: response.failureCount
+      failureCount: response.failureCount,
+      removedTokens: removed
     }
   } catch (error) {
-    console.error('Errore invio FCM:', error)
+    console.error('[FCM] Errore invio:', safeError(error))
     throw createError({
       statusCode: 500,
       statusMessage: 'Errore durante l\'invio della notifica'

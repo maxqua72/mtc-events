@@ -7,7 +7,7 @@ export default defineNuxtConfig({
   },
   compatibilityDate: '2025-07-15',
   devtools: { enabled: true },
-  modules: ['@vite-pwa/nuxt', '@nuxtjs/tailwindcss', '@nuxt/icon', '@pinia/nuxt', '@nuxt/image', 'nuxt-auth-utils'],
+  modules: ['@vite-pwa/nuxt', '@nuxtjs/tailwindcss', '@nuxt/icon', '@pinia/nuxt', '@nuxt/image', 'nuxt-auth-utils', '@nuxt/eslint'],
   image: {
     format: ['webp'],
     // Opzionale: definisci dimensioni standard per le tue card
@@ -23,14 +23,15 @@ export default defineNuxtConfig({
   },
   runtimeConfig: {
     // Le chiavi qui dentro sono visibili solo Server-side
-    mongodbUri: process.env.MONGODB_URI || 'mongodb://0.0.0.0:27017/mtc_events',
+    mongodbUri: process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/mtc_events',
 
     session: {
       name: 'nuxt-session',
       password: process.env.NUXT_SESSION_PASSWORD, // Deve essere di 32 caratteri
-      maxAge: 60 * 60 * 24 * 365, // 365 giorni in secondi
-      //maxAge: 60, // 10 secondi
-      rolling: true, // Estende la sessione ad ogni richiesta
+      // 400 giorni (il massimo ammesso dai browser). La scadenza riparte a ogni uso:
+      // il server rinnova il cookie una volta al giorno (server/utils/session-registry.ts),
+      // quindi chi usa l'app non deve mai rientrare. nuxt-auth-utils non ha un'opzione "rolling".
+      maxAge: 60 * 60 * 24 * 400,
       cookie: {
         sameSite: 'lax',
         secure: process.env.NODE_ENV === 'production',
@@ -56,7 +57,7 @@ export default defineNuxtConfig({
   },
   css: ['@/assets/css/main.css'],
   pwa: {
-    disable: process.dev, // Disabilita PWA in sviluppo per evitare cache aggressive
+    disable: import.meta.dev, // Disabilita PWA in sviluppo per evitare cache aggressive
     registerType: 'autoUpdate', //-- aggiorna senza avvertire l'utente (non ideale per app con dati dinamici come la nostra)
     //registerType: 'prompt',
     manifest: {

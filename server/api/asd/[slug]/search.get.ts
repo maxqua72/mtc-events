@@ -26,7 +26,7 @@ export default defineEventHandler(async (event) => {
   }
 
   const db = await getDb()
-  const asd = await db.collection('associations').findOne({ slug })
+  const asd = await db.collection('associations').findOne({ slug, ...ACTIVE_ASD })
   if (!asd) {
     throw createError({ statusCode: 404, message: 'Associazione non trovata' })
   }
@@ -56,9 +56,9 @@ export default defineEventHandler(async (event) => {
         association_id: asd._id,
         $or: [
           { name: searchRegex },
-          { surname: searchRegex },
-          { email: searchRegex },
-          { member_code: searchRegex }
+          { member_code: searchRegex },
+          // cognome ed email sono cifrati: l'email si trova solo per intero, tramite l'impronta
+          ...(q.includes('@') ? [{ email_hash: emailBlindIndex(q) }] : [])
         ]
       },
       { projection: { name: 1, surname: 1, email: 1, member_code: 1, status: 1, expiry_date: 1 } }
@@ -73,7 +73,7 @@ export default defineEventHandler(async (event) => {
   const [foundEvents, foundMembers] = await Promise.all([eventsPromise, membersPromise])
 
   return {
-    events: foundEvents,
+    events: foundEvents.map(toPublicEvent),
     members: foundMembers
   }
 })

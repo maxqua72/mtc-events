@@ -1,5 +1,11 @@
 import { defineStore } from 'pinia'
 
+// Stato del solo browser, fuori da Pinia (non va nel payload del rendering lato server):
+// - il localStorage è già stato letto in questa apertura dell'app?
+// - per quali ASD si è già chiesto al server se la sessione contiene una tessera?
+let localStorageLoaded = false
+const membershipChecked = new Set()
+
 export const useUserStore = defineStore('user', {
     state: () => ({
         isInitialized: false,
@@ -10,6 +16,8 @@ export const useUserStore = defineStore('user', {
         followedAsds: [],
         // Token FCM per le notifiche
         fcmToken: null,
+        // Token push registrato per ciascuna ASD: { [slug]: token } (1.2.0, prima solo per la prima ASD)
+        fcmSynced: {},
         isNotificationSupported: false,
         //auth: useCookie('user_auth').value || null, // Per Admin e Manager (UC1) - { email, is_admin, managed_asds }
         // RIMOSSO: auth: useCookie('user_auth').value
@@ -55,19 +63,25 @@ export const useUserStore = defineStore('user', {
 
             
 
-            if (this.isInitialized) return
+            // Nel browser il localStorage va letto una volta anche se lo store arriva già
+            // "inizializzato" dal rendering lato server (1.2.0): prima il client lo saltava e al primo
+            // salvataggio sovrascriveva la tessera locale con il profilo "Visitatore" del server.
+            if (this.isInitialized) {
+                if (import.meta.client && !localStorageLoaded) this.mergeLocalStorage()
+                return
+            }
 
             // TRACCIAMENTO INITIAL
-            console.log(`[STORE INIT] 🚀 Partito su: ${import.meta.server ? 'SERVER' : 'CLIENT'}`);
+            debugLog(`[STORE INIT] 🚀 Partito su: ${import.meta.server ? 'SERVER' : 'CLIENT'}`);
 
-            console.log('🔄 Avvio idratazione store...');
+            debugLog('🔄 Avvio idratazione store...');
 
             /*
             // Se siamo sul client e l'auth c'è già (passato dal server tramite payload),
             // marchiamo come inizializzato e non rifacciamo i controlli server.
             if (import.meta.client && this.auth) {
                 this.isInitialized = true
-                console.log('📦 [CLIENT] Store idratato automaticamente dal payload del Server.');
+                debugLog('📦 [CLIENT] Store idratato automaticamente dal payload del Server.');
                 return
             }
 */
@@ -75,7 +89,7 @@ export const useUserStore = defineStore('user', {
             // useUserSession è il composable di nuxt-auth-utils
             const { user, loggedIn } = useUserSession()
 
-            console.log(`[STORE INIT] 🔑 Stato sessione pre-fetch - loggedIn: ${loggedIn.value}, email: ${user.value?.email || 'nessuna'}`);
+            debugLog(`[STORE INIT] 🔑 Stato sessione pre-fetch - loggedIn: ${loggedIn.value}`);
 
 
             // TRUCCO: Se siamo su client, forziamo un fetch() per essere sicuri 
@@ -83,11 +97,11 @@ export const useUserStore = defineStore('user', {
             /*
             if (import.meta.client && loggedIn.value) {
                 try {
-                    console.log(`[STORE INIT] ⏳ Forzo fetch() su Client...`);
+                    debugLog(`[STORE INIT] ⏳ Forzo fetch() su Client...`);
                     await fetch()
                 } catch (err) {
                     console.error("⚠️ Impossibile forzare il fetch della sessione sul client:", err)
-                    console.log(`[STORE INIT] ✅ Fetch completato - loggedIn: ${loggedIn.value}, email: ${user.value?.email || 'nessuna'}`);
+                    debugLog(`[STORE INIT] ✅ Fetch completato - loggedIn: ${loggedIn.value}, email: ${user.value?.email || 'nessuna'}`);
                 }
             }
             */
@@ -103,7 +117,7 @@ export const useUserStore = defineStore('user', {
                 // NON facciamo il 'return' vuoto: forziamo la fetch per aggiornare il cookie!
                 if (loggedIn.value) {
                     try {
-                        console.log(`[STORE INIT] ⏳ Forzo fetch() su Client per Rolling Session...`);
+                        debugLog(`[STORE INIT] ⏳ Forzo fetch() su Client per Rolling Session...`);
                         await fetch() // Questo invoca l'endpoint API e attiva il Set-Cookie!
 
                         if (user.value) {
@@ -133,11 +147,10 @@ export const useUserStore = defineStore('user', {
 
     this.auth = cleanedUser
 
-                console.log(`[STORE INIT] 🛡️ Auth impostato nello store per:`, this.auth.email);
-                console.log(`🛡️ [${process.server ? 'SERVER' : 'CLIENT'}] Sessione sicura caricata per:`, user.value.email);
+                debugLog(`🛡️ [${import.meta.server ? 'SERVER' : 'CLIENT'}] Sessione sicura caricata.`);
 
             } else {
-                console.log(`🔒 [${process.server ? 'SERVER' : 'CLIENT'}] Nessuna sessione sicura trovata.`);
+                debugLog(`🔒 [${import.meta.server ? 'SERVER' : 'CLIENT'}] Nessuna sessione sicura trovata.`);
             }
 
             /*
@@ -147,7 +160,7 @@ export const useUserStore = defineStore('user', {
             
             if (!actualCookie && this.auth) {
                 // Caso: Il cookie è sparito ma lo store ha ancora i vecchi dati
-                console.log('🧹 Pulizia sessione: Cookie non trovato, resetto auth.');
+                debugLog('🧹 Pulizia sessione: Cookie non trovato, resetto auth.');
                 this.auth = null;
             } else if (actualCookie) {
                 // Caso: Il cookie esiste, aggiorniamo lo store per sicurezza
@@ -158,14 +171,14 @@ export const useUserStore = defineStore('user', {
             /*
             if (import.meta.client && loggedIn.value) {
                 try {
-                    console.log(`[STORE INIT] ⏳ Invoco /api/auth/refresh per estendere il cookie...`);
+                    debugLog(`[STORE INIT] ⏳ Invoco /api/auth/refresh per estendere il cookie...`);
 
                     // Chiamiamo il nostro endpoint POST personalizzato
                     const response = await $fetch('/api/api/auth/refresh', { method: 'POST' })
 
                     if (response.success && response.user) {
                         this.auth = response.user
-                        console.log(`[STORE INIT] ✅ Cookie esteso con successo. Nuovo updatedAt:`, this.auth.updatedAt);
+                        debugLog(`[STORE INIT] ✅ Cookie esteso con successo. Nuovo updatedAt:`, this.auth.updatedAt);
                     }
                 } catch (err) {
                     console.error("⚠️ Errore durante il refresh della sessione:", err)
@@ -173,43 +186,52 @@ export const useUserStore = defineStore('user', {
             }*/
             // 4. ISOLEMENTO DATI BROWSER (localStorage)
             // Il localStorage esiste SOLO sul browser. Isolarlo qui previene gli errori di Hydration Mismatch.
-            if (import.meta.client) {
-                const saved = localStorage.getItem('user_data')
-                console.log(`[STORE INIT] 📦 Dati trovati in localStorage:`, !!saved);
-                if (saved) {
-                    try {
-                        const parsed = JSON.parse(saved)
-
-                        // Usiamo l'assegnazione diretta per non triggerare saveToLocal accidentalmente
-                        this.followedAsds = parsed.followedAsds || []
-                        this.identities = parsed.identities || {}
-                        this.fcmToken = parsed.fcmToken || null
-                        this.lastVisitedAsd = parsed.lastVisitedAsd || null
-                        console.log('✅ Dati recuperati dal localStorage');
-
-                        console.log('📦 Store idratato e unito:', { slugs: this.followedAsds })
-                    } catch (e) {
-                        console.error("Errore parsing localStorage", e);
-                    }
-                }
-
-            }
+            if (import.meta.client) this.mergeLocalStorage()
             this.isInitialized = true
-            console.log('📦 Store idratato con successo')
-            console.log(`[STORE INIT] 🏁 Fine inizializzazione CLIENT. Stato auth finale:`, this.auth);
+            debugLog('📦 Store idratato con successo')
+            debugLog(`[STORE INIT] 🏁 Fine inizializzazione. Sessione: ${this.auth ? 'presente' : 'assente'}`);
+        },
+
+        /**
+         * Unisce i dati del dispositivo (localStorage) allo stato: le ASD seguite si sommano,
+         * e per ogni ASD un profilo salvato (socio/manager) prevale sul "Visitatore" di default.
+         */
+        mergeLocalStorage() {
+            localStorageLoaded = true
+            const saved = localStorage.getItem('user_data')
+            debugLog(`[STORE INIT] 📦 Dati trovati in localStorage:`, !!saved);
+            if (!saved) return
+            try {
+                const parsed = JSON.parse(saved)
+                const savedIdentities = parsed.identities || {}
+                const merged = { ...this.identities }
+                for (const [slug, identity] of Object.entries(savedIdentities)) {
+                    if (!merged[slug] || merged[slug].role === 'GUEST' || identity?.role !== 'GUEST') merged[slug] = identity
+                }
+                // Assegnazione diretta per non triggerare saveToLocal accidentalmente
+                this.identities = merged
+                this.followedAsds = [...new Set([...(this.followedAsds || []), ...(parsed.followedAsds || [])])]
+                this.fcmToken = parsed.fcmToken || this.fcmToken || null
+                this.fcmSynced = { ...(parsed.fcmSynced || {}), ...(this.fcmSynced || {}) }
+                this.lastVisitedAsd = this.lastVisitedAsd || parsed.lastVisitedAsd || null
+                debugLog('📦 Store idratato e unito:', { slugs: this.followedAsds })
+            } catch (e) {
+                console.error("Errore parsing localStorage", e);
+            }
         },
 
         // Salva lo stato attuale nel localStorage
         saveToLocal() {
-            if (process.server || !this.isInitialized) return
+            if (import.meta.server || !this.isInitialized) return
             const dataToSave = {
                 identities: this.identities,
                 followedAsds: this.followedAsds,
                 fcmToken: this.fcmToken,
+                fcmSynced: this.fcmSynced,
                 lastVisitedAsd: this.lastVisitedAsd
             }
             localStorage.setItem('user_data', JSON.stringify(dataToSave))
-            console.log('💾 Dati salvati nel LocalStorage:', dataToSave)
+            debugLog('💾 Dati salvati nel LocalStorage:', { asd: dataToSave.followedAsds })
         },
         /**
          * Registra l'interesse per una ASD e inizializza il profilo se nuovo
@@ -271,31 +293,41 @@ export const useUserStore = defineStore('user', {
             this.fcmToken = token
         },
 
+        /** Segna il token come registrato sul server per questa ASD */
+        markFcmSynced(slug, token) {
+            this.fcmToken = token
+            this.fcmSynced = { ...(this.fcmSynced || {}), [slug]: token }
+            this.saveToLocal()
+        },
+
         async syncMembership(slug) {
             try {
-                // 1. Recuperiamo il profilo locale per questa ASD
+                // 1. Con una tessera locale si verifica sempre; senza, si chiede al server una volta
+                //    per ASD a ogni apertura dell'app (la sessione può ricostruire un profilo perso)
                 const localProfile = this.identities[slug]
+                if (!localProfile?.id_membership) {
+                    if (membershipChecked.has(slug)) return
+                    membershipChecked.add(slug)
+                }
 
-                // Se non c'è un'email, non possiamo sincronizzare nulla
-                if (!localProfile?.email) return
-
-                // 2. Chiamata al server passando l'email negli headers
-                const data = await $fetch(`/api/asd/${slug}/sync-status`, {
-                    headers: {
-                        'x-user-email': localProfile.email // Passiamo l'identità al server
-                    }
-                })
+                // 2. Il server riconosce il socio dalla sessione (cookie), non da un'email (1.2.0)
+                const data = await $fetch(`/api/asd/${slug}/sync-status`)
 
                 if (data.active) {
-                    // 3a. Il server conferma che è attivo: aggiorniamo i dati (nome, scadenza, etc.)
+                    // 3a. Tessera attiva: aggiorniamo nome, scadenza, email mascherata
                     this.setAsdProfile(slug, data.profile)
+                } else if (!localProfile?.id_membership) {
+                    // 3b. Nessuna tessera né in locale né in sessione: niente da fare
+                    return
+                } else if (localProfile.id_manager) {
+                    // 3b. Non più socio (o tessera attivata prima della 1.2.0, senza sessione),
+                    // ma manager: teniamo il profilo manager e togliamo la parte socio
+                    this.identities[slug] = { ...localProfile, id_membership: null, expiry_date: null, start_date: null, role: 'MANAGER' }
+                    this.saveToLocal()
                 } else {
-                    // 3b. Il server dice che NON è più attivo: lo declassiamo a visitatore
+                    // 3c. Non più socio: torna visitatore ("Sei socio?" per reinserire il codice)
                     delete this.identities[slug]
                     this.saveToLocal()
-
-                    // Opzionale: se l'utente era in una pagina riservata, potresti voler ricaricare
-                    // o mostrare un messaggio, ma per ora il cambio dell'header basta.
                 }
             } catch (e) {
                 // Se il server è giù o c'è un errore di rete, non cancelliamo i dati locali, 

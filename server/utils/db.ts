@@ -11,10 +11,11 @@ export const getDb = async () => {
   try {
     await client.connect()
     db = client.db(config.mongoDbName || 'mtcevents')
-    console.log('Successfully connected to MongoDB')
+    log.info('Successfully connected to MongoDB')
     return db
   } catch (e) {
-    console.error('❌ Errore connessione DB:', e)
+    // Mai l'oggetto intero: può contenere l'URI con utente e password
+    console.error('❌ Errore connessione DB:', safeError(e))
     throw e
   }
 }

@@ -12,12 +12,12 @@ export default defineNuxtPlugin((nuxtApp) => {
   const config = useRuntimeConfig().public.firebase
 
   // DEBUG: Controlliamo se i dati arrivano al plugin
-  console.log('[FIREBASE] Config caricata:', { 
+  debugLog('[FIREBASE] Config caricata:', { 
     projectId: config?.projectId, 
     hasApiKey: !!config?.apiKey 
   })
 
-  //console.log('[DEBUG FIREBASE CONFIG]', JSON.stringify(config, null, 2))
+  //debugLog('[DEBUG FIREBASE CONFIG]', JSON.stringify(config, null, 2))
 
   if (!config || !config.apiKey) {
     console.warn('[FIREBASE] Attenzione: Configurazione non ancora disponibile.')
@@ -35,10 +35,19 @@ export default defineNuxtPlugin((nuxtApp) => {
   // 2. Ottieni l'istanza di Messaging (solo se siamo nel browser)
   const messaging = typeof window !== 'undefined' ? getMessaging(app) : null
 
-  // Funzione per richiedere il token
-  const requestForToken = async () => {
-    if (!messaging) return null
-    
+  /**
+   * Token del dispositivo per le notifiche push.
+   * Il permesso si chiede SOLO con prompt: true, cioè dopo un tocco dell'utente (pulsante
+   * "Attiva notifiche"): su iPhone una richiesta senza tocco viene rifiutata, e i browser
+   * penalizzano i siti che la fanno all'apertura. Senza permesso già concesso restituisce null.
+   */
+  const requestForToken = async ({ prompt = false }: { prompt?: boolean } = {}) => {
+    if (!messaging || typeof Notification === 'undefined') return null
+    if (Notification.permission !== 'granted') {
+      if (!prompt || Notification.permission === 'denied') return null
+      if (await Notification.requestPermission() !== 'granted') return null
+    }
+
     try {
       // 1. Registriamo manualmente la tua route dinamica
       // Usiamo un flag per evitare registrazioni multiple se vuoi, 
@@ -56,7 +65,7 @@ export default defineNuxtPlugin((nuxtApp) => {
 
       // Un piccolo trucco extra: se il worker è appena stato installato, 
       // aspettiamo un istante che diventi attivo
-      let serviceWorker = registration.active || registration.waiting || registration.installing
+      const serviceWorker = registration.active || registration.waiting || registration.installing
 /*
       // Se non è ancora attivo, implementiamo un piccolo loop di attesa
       while (registration.active?.state !== 'activated') {
@@ -85,7 +94,7 @@ export default defineNuxtPlugin((nuxtApp) => {
   // 3. Ascolta i messaggi quando l'app è APERTA (foreground)
   if (messaging) {
     onMessage(messaging, (payload) => {
-      console.log('Messaggio ricevuto in primo piano: ', payload)
+      debugLog('[FCM] Messaggio ricevuto in primo piano')
       // Qui potresti mostrare un toast o un alert personalizzato nell'app
 
       // Se abbiamo i permessi, forziamo il banner di sistema
@@ -98,10 +107,10 @@ export default defineNuxtPlugin((nuxtApp) => {
           return
         }
         
-        console.log('icon:', icon)
+        debugLog('icon:', icon)
         // Recuperiamo la registrazione del Service Worker per mostrare la notifica
         navigator.serviceWorker.ready.then((registration) => {
-          console.log('[FCM] Service Worker pronto, mostro notifica...')
+          debugLog('[FCM] Service Worker pronto, mostro notifica...')
           
 
           const notificationOptions: ExtendedNotificationOptions = {

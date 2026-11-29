@@ -9,7 +9,7 @@ if (import.meta.client) {
 
   // 2. Ascolta l'evento prima che svanisca
   window.addEventListener('beforeinstallprompt', (e) => {
-    console.log('✅ Evento intercettato in app.vue')
+    debugLog('✅ Evento intercettato in app.vue')
     e.preventDefault()
     pwaStore.deferredPrompt = e
   })
@@ -27,7 +27,7 @@ const handleVisibilityChange = () => {
     const now = Date.now()
     // Aggiorna solo se sono passati almeno 30 secondi dall'ultimo refresh
     if (now - lastRefresh > 30000) {
-      console.log('PWA riattivata: sincronizzazione dati globale...')
+      debugLog('PWA riattivata: sincronizzazione dati globale...')
       
       // Questo comando di Nuxt rinfresca TUTTI i useFetch e useAsyncData 
       // attivi nella pagina 
@@ -41,7 +41,7 @@ const handleVisibilityChange = () => {
 onMounted(async () => {
   // Se al mount del client siamo su una rotta valida ma Nuxt è rimasto incastrato su un errore vecchio
   if (error.value) {
-    console.log("🧹 Rilevato stato d'errore residuo, forzo il clear...");
+    debugLog("🧹 Rilevato stato d'errore residuo, forzo il clear...");
     clearError()
   }
 

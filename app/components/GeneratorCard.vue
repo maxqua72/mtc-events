@@ -29,7 +29,7 @@ const potentialCoverage = computed(() => formatDate(potentialTargetDate.value))
 const eventsToBeGenerated = computed(() => {
     const daysOfWeek = props.generator.recurrence?.days_of_week || []
     if (daysOfWeek.length === 0) return 0
-    let start = props.generator.recurrence?.last_rolling_date
+    const start = props.generator.recurrence?.last_rolling_date
         ? new Date(props.generator.recurrence.last_rolling_date)
         : new Date()
     start.setDate(start.getDate() + 1)

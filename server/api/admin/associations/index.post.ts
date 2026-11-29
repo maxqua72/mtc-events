@@ -1,34 +1,21 @@
 // server/api/admin/associations/index.post.ts
 export default defineEventHandler(async (event) => {
+  const body = await validateBody(event, asdCreateSchema)
   const db = await getDb()
-  const body = await readBody(event)
 
-  if (!body.name || !body.slug) {
-    throw createError({ statusCode: 400, statusMessage: 'Nome e Slug sono obbligatori' })
+  if (await db.collection('associations').findOne({ slug: body.slug })) {
+    throw createError({ statusCode: 409, statusMessage: 'Questo slug è già utilizzato.' })
   }
 
-  // Normalizzazione slug (minuscolo, senza spazi)
-  const cleanSlug = body.slug.toLowerCase().trim().replace(/\s+/g, '-')
-
-  // Verifica unicità dello slug
-  const existing = await db.collection('associations').findOne({ slug: cleanSlug })
-  if (existing) {
-    throw createError({ statusCode: 409, statusMessage: 'Questo slug è già utilizzato' })
-  }
-
+  const now = new Date()
   const newAsd = {
-    name: body.name,
-    slug: cleanSlug,
+    ...body,
     theme_color: body.theme_color || '#3b82f6',
-    logo_url: body.logo_url || null, // L'URL dell'immagine caricata in GridFS
-    created_at: new Date(),
-    updated_at: new Date()
+    logo_url: body.logo_url || null,
+    created_at: now,
+    updated_at: now
   }
 
   const result = await db.collection('associations').insertOne(newAsd)
-
-  return { 
-    ...newAsd, 
-    _id: result.insertedId 
-  }
+  return { ...newAsd, _id: result.insertedId }
 })

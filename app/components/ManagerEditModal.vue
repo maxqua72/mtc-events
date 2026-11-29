@@ -75,6 +75,20 @@ const regenerateToken = async () => {
   }
 }
 
+// Chiude le sessioni del manager su tutti i dispositivi (telefono perso, codice finito in mani sbagliate)
+const revokeSessions = async () => {
+  if (!confirm("Disconnettere il manager da tutti i dispositivi? Dovrà rientrare con il suo codice.")) return
+  try {
+    const res = await $fetch(`/api/admin/associations/${props.asd._id}/managers/revoke-sessions`, {
+      method: 'POST',
+      body: { email: manager.value.email }
+    })
+    alert(res.revoked > 0 ? `Sessioni chiuse: ${res.revoked}` : 'Nessuna sessione aperta da chiudere')
+  } catch (e) {
+    alert("Errore nella disconnessione")
+  }
+}
+
 const sendEmail = async () => {
   try {
     await $fetch(`/api/admin/associations/${props.asd._id}/managers/send-invite`, {
@@ -130,6 +144,9 @@ onMounted(async () => {
               <Icon name="fa6-solid:paper-plane" /> Invia Email
             </button>
           </div>
+          <button @click="revokeSessions" class="text-[10px] font-black uppercase text-red-600 hover:text-red-800 flex items-center gap-1 mx-auto pt-1">
+            <Icon name="fa6-solid:right-from-bracket" /> Disconnetti da tutti i dispositivi
+          </button>
         </div>
 
         <div class="space-y-6">

@@ -1,13 +1,12 @@
-// server/utils/shorty-token.ts
-import { randomBytes } from 'node:crypto'
+// server/utils/short-token.ts
+import { randomString } from './token-alphabet'
 
 /**
- * Genera un token alfanumerico da 6 caratteri con separatore (es: A1B-34C)
+ * Genera il codice corto del socio: 6 caratteri dell'alfabeto leggibile (1.2.0).
+ * 32^6 ≈ 1,07 miliardi di combinazioni, contro i 16,7 milioni dei vecchi codici
+ * esadecimali, che restano validi. Mostrato come ABC-DEF.
  */
-export const generateShortToken = () => {
-  const hex = randomBytes(3).toString('hex').toUpperCase()
-  return hex //`${hex.slice(0, 3)}-${hex.slice(3)}`
-}
+export const generateShortToken = () => randomString(6)
 
 export const showToken = (hex: string) => {
     return`${hex.slice(0, 3)}-${hex.slice(3)}`

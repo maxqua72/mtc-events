@@ -1,15 +1,21 @@
 {
   "name": "mtc-events",
   "type": "module",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "private": true,
   "scripts": {
     "build": "nuxt build",
-    "postbuild": "powershell \"If (Test-Path build.zip) { Remove-Item build.zip }; Compress-Archive -Path .output, mtc-events-deps.json -DestinationPath build.zip -Force -CompressionLevel Optimal\"",
+    "postbuild": "node scripts/build/package-build.mjs",
     "dev": "nuxt dev",
     "generate": "nuxt generate",
     "preview": "nuxt preview",
-    "postinstall": "nuxt prepare"
+    "postinstall": "nuxt prepare",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "check": "npm run lint && npm test",
+    "hooks:install": "simple-git-hooks"
   },
   "dependencies": {
     "@nuxt/icon": "^2.2.1",
@@ -25,10 +31,18 @@
     "qrcode": "^1.5.4",
     "resend": "^6.9.4",
     "vue": "^3.5.27",
-    "vue-router": "^4.6.4"
+    "vue-router": "^4.6.4",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@nuxt/eslint": "^1.17.0",
     "@types/qrcode": "^1.5.6",
-    "@vite-pwa/nuxt": "^1.1.1"
+    "@vite-pwa/nuxt": "^1.1.1",
+    "eslint": "^10.16.0",
+    "simple-git-hooks": "^2.14.0",
+    "vitest": "^3.2.7"
+  },
+  "simple-git-hooks": {
+    "pre-commit": "npm run check"
   }
 }

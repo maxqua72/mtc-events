@@ -1,9 +1,9 @@
 import { ObjectId } from 'mongodb'
 
 export default defineEventHandler(async (event) => {
+  const asdId = routeObjectId(event, 'id', 'ID ASD')
+  const { oldEmail, newEmail, name, surname } = await validateBody(event, managerUpdateSchema)
   const db = await getDb()
-  const body = await readBody(event)
-  const { oldEmail, newEmail, name, surname } = body
 
   // 1. Troviamo l'utente (Manager) tramite la vecchia email
   const user = await db.collection('users').findOne({ email: oldEmail })
@@ -12,9 +12,14 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 404, statusMessage: 'Manager non trovato' })
   }
 
+  // Si modifica solo un manager di QUESTA ASD
+  if (!(await db.collection('managers').findOne({ user_id: user._id, association_id: asdId }))) {
+    throw createError({ statusCode: 404, statusMessage: 'Manager non trovato in questa ASD.' })
+  }
+
   // 2. Controllo collisioni se l'email cambia
   if (newEmail !== oldEmail) {
-    const emailExists = await db.collection('users').findOne({ email: newEmail.toLowerCase().trim() })
+    const emailExists = await db.collection('users').findOne({ email: newEmail })
     if (emailExists) {
       throw createError({ 
         statusCode: 400, 
@@ -29,9 +34,9 @@ export default defineEventHandler(async (event) => {
     { _id: user._id },
     { 
       $set: { 
-        email: newEmail.toLowerCase().trim(),
-        name: name.trim(),
-        surname: surname.trim()
+        email: newEmail,
+        name,
+        surname: surname ?? ''
       } 
     }
   )

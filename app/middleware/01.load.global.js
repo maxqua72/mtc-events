@@ -3,16 +3,18 @@ export default defineNuxtRouteMiddleware(async (to) => {
   const asdStore = useAsdStore()
   const userStore = useUserStore()
 
-  console.log(`[MIDDLEWARE LOAD] 🚦 Entrato per la rotta: ${to.path} (Server: ${import.meta.server})`);
-  console.log(`[MIDDLEWARE LOAD] 📊 Stato store pre-init - isInitialized: ${userStore.isInitialized}, hasAuth: ${!!userStore.auth}`);
+  debugLog(`[MIDDLEWARE LOAD] 🚦 Entrato per la rotta: ${to.path} (Server: ${import.meta.server})`);
+  debugLog(`[MIDDLEWARE LOAD] 📊 Stato store pre-init - isInitialized: ${userStore.isInitialized}, hasAuth: ${!!userStore.auth}`);
 
   // 1. INIZIALIZZAZIONE STORE (Nessuna esclusione per /admin!)
   // Deve girare sia su Server che su Client per sincronizzare Nuxt Auth Utils
-  if (!userStore.isInitialized) {
+  // Nel browser sempre: initStore legge il localStorage una volta anche se lo store arriva
+  // già inizializzato dal rendering lato server (1.2.0)
+  if (!userStore.isInitialized || import.meta.client) {
     await userStore.initStore()
   }
 
-  console.log(`[MIDDLEWARE LOAD] 🏁 Uscito da middleware. isInitialized: ${userStore.isInitialized}, isAdmin: ${userStore.isAdmin}`);
+  debugLog(`[MIDDLEWARE LOAD] 🏁 Uscito da middleware. isInitialized: ${userStore.isInitialized}, isAdmin: ${userStore.isAdmin}`);
 
   // 1. ESCLUSIONE SISTEMA E ADMIN
   // Non eseguire il middleware se:
@@ -40,6 +42,13 @@ export default defineNuxtRouteMiddleware(async (to) => {
   const slug = to.params.asd_slug
 
   if (slug) {
+    // Tessera del socio: il server la riconosce dalla sessione (1.2.0). Con una tessera locale si
+    // verifica che sia ancora valida; senza, si controlla una volta se la sessione ne contiene una.
+    // Solo nel browser e senza 'await': la pagina si carica subito, il sync avviene in background.
+    if (import.meta.client) {
+      userStore.syncMembership(slug)
+    }
+
     // Ottimizzazione: se l'ASD è già caricata e lo slug coincide, non fare nulla
     if (asdStore.info?.slug === slug) {
       userStore.trackAsdVisit(slug)
@@ -49,7 +58,7 @@ export default defineNuxtRouteMiddleware(async (to) => {
     // Altrimenti carichiamo i dati
     try {
       await asdStore.loadAsd(slug)
-    } catch (e) {
+    } catch {
     throw createError({
       statusCode: 404,
       message: `L'associazione "${slug}" non è censita nei nostri sistemi.`,
@@ -66,14 +75,6 @@ export default defineNuxtRouteMiddleware(async (to) => {
       })
     }
 
-    // --- INIZIO SYNC SILENZIOSO ---
-    // Se l'utente ha un'identità salvata per questa ASD, verifichiamo se è ancora valida
-    if (userStore.identities[slug]) {
-      // Non usiamo 'await' perché vogliamo che la pagina si carichi subito.
-      // Il sync avverrà in background.
-      userStore.syncMembership(slug)
-    }
-    // --- FINE SYNC SILENZIOSO ---
 
     // 2. NUOVA LOGICA: Registra l'interesse dell'utente per questa ASD
     // Questo permette l'installazione progressiva della dashboard multi-associazione

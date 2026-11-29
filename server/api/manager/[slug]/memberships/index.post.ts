@@ -1,76 +1,63 @@
-// server/api/manager/[slug]/memberships.post.ts
-import { ObjectId } from 'mongodb'
-import { randomUUID, randomBytes } from 'node:crypto'
-
+// server/api/manager/[slug]/memberships/index.post.ts
+// Crea o modifica un socio. Con `_id` modifica il socio di QUESTA ASD; senza, lo crea.
+// Più soci possono avere la stessa email (es. genitore e figlio minore). L'email è cifrata
+// (IV casuale): per le ricerche si salva anche l'impronta `email_hash` (blind index).
+import { randomUUID, randomInt } from 'node:crypto'
 
 export default defineEventHandler(async (event) => {
-  const slug = getRouterParam(event, 'slug')
-  const body = await readBody(event)
+  const asd = await getManagedAsd(event)
+  const body = await validateBody(event, membershipSchema)
   const db = await getDb()
 
-  const asd = await db.collection('associations').findOne({ slug })
-  if (!asd) {
-    throw createError({ statusCode: 404, statusMessage: 'ASD non trovata' })
+  const isEdit = !!body._id
+  const encryptedEmail = encrypt(body.email)
+  const encryptedSurname = encrypt(body.surname)
+  const emailHash = emailBlindIndex(body.email)
+
+  const start = new Date(body.start_date)
+  const expiry = new Date(body.expiry_date)
+  if (isNaN(start.getTime()) || isNaN(expiry.getTime())) {
+    throw createError({ statusCode: 400, statusMessage: 'Date non valide.' })
   }
 
-  // Se passiamo un _id nel body, stiamo facendo un EDIT, altrimenti un INSERT
-  const isEdit = !!body._id
-
-  // Criptiamo i dati sensibili
-  // Nota: l'email è obbligatoria per il filtro deterministico
-  const encryptedEmail = encrypt(body.email.toLowerCase().trim())
-  const encryptedSurname = encrypt(body.surname.trim())
-
-  const filter = isEdit 
-    ? { _id: new ObjectId(body._id) } 
-    : { email: encryptedEmail, association_id: asd._id };
-
-  const finalMemberCode = body.member_code || `TESS-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`;
-
-  // Dati che vengono sempre aggiornati (o impostati)
   const updateData = {
     name: body.name,
     surname: encryptedSurname,
     email: encryptedEmail,
-    member_code: finalMemberCode,
-    start_date: new Date(body.start_date),
-    expiry_date: new Date(body.expiry_date),
+    email_hash: emailHash,
+    member_code: body.member_code || `TESS-${new Date().getFullYear()}-${randomInt(1000, 10000)}`,
+    start_date: start,
+    expiry_date: expiry,
     status: body.status || 'active',
     updated_at: new Date()
   }
 
-  // Dati impostati SOLO in caso di nuova creazione (INSERT)
-  const insertData: {
-    association_id: any
-    join_token: string
-    fcm_tokens: unknown[]
-    created_at: Date
-    short_token?: string
-  } = {
+  if (isEdit) {
+    // Modifica: il socio deve esistere in questa ASD (niente upsert con un _id scelto dal client)
+    const result = await db.collection('memberships').updateOne(
+      { _id: toObjectId(body._id), association_id: asdIdFilter(asd) },
+      { $set: updateData }
+    )
+    if (result.matchedCount === 0) {
+      throw createError({ statusCode: 404, statusMessage: 'Socio non trovato.' })
+    }
+    return { success: true, id: body._id }
+  }
+
+  // Nuovo socio
+  const short_token = await generateUniqueShortToken(db)
+  const result = await db.collection('memberships').insertOne({
+    ...updateData,
     association_id: asd._id,
-    // Generiamo il token univoco per il futuro link di join
     join_token: randomUUID(),
-    // Fallback per il codice tessera se non fornito
+    short_token,
     fcm_tokens: [],
     created_at: new Date()
-  }
+  })
 
-  // GESTIONE TOKEN CORTO (Solo se è un nuovo inserimento)
-  if (!isEdit) {
-    insertData.short_token = await generateUniqueShortToken(db)
-  }
-
-  const result = await db.collection('memberships').updateOne(
-    filter,
-    {
-      $set: updateData,
-      $setOnInsert: insertData
-    },
-    { upsert: true }
-  )
-
-  return { success: true, 
-    id: body._id || result.upsertedId, 
-    short_token: insertData.short_token // Lo restituiamo per eventuale feedback
+  return {
+    success: true,
+    id: result.insertedId,
+    short_token
   }
 })

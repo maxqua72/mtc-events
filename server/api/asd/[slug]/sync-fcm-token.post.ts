@@ -1,63 +1,33 @@
 // server/api/asd/[slug]/sync-fcm-token.post.ts
+// Registra il token push del dispositivo (Firebase Cloud Messaging) per chi è in sessione:
+// - il socio dell'ASD (tessera in sessione) -> memberships.fcm_tokens
+// - altrimenti admin/manager con login -> users.fcm_tokens
+// L'identità viene dalla sessione (1.2.0): prima bastava conoscere l'email di qualcuno
+// per ricevere le sue notifiche.
+import { ObjectId } from 'mongodb'
 
 export default defineEventHandler(async (event) => {
   const slug = getRouterParam(event, 'slug')
+  const { token } = await validateBody(event, fcmTokenSchema)
   const db = await getDb()
-  const body = await readBody(event)
-  const { email, token } = body
 
-  if (!email || !token) {
-    throw createError({
-      statusCode: 400,
-      statusMessage: 'Email e Token sono obbligatori'
-    })
+  const asd = typeof slug === 'string' && slug ? await db.collection('associations').findOne({ slug, ...ACTIVE_ASD }) : null
+  if (!asd) throw createError({ statusCode: 404, statusMessage: 'Associazione non trovata' })
+
+  // 1. Socio di questa ASD
+  const membership = await getSessionMembership(event, asd)
+  if (membership) {
+    await addFcmToken(db.collection('memberships'), { _id: membership._id }, token)
+    return { success: true, target: 'member' }
   }
 
-  // 1. Recuperiamo l'ID dell'associazione tramite lo slug
-  const association = await db.collection('associations').findOne({ slug })
-  if (!association) {
-    throw createError({
-      statusCode: 404,
-      statusMessage: 'Associazione non trovata'
-    })
+  // 2. Admin o manager con login
+  const session = await getUserSession(event) as any
+  const userId = session?.user?.id
+  if (typeof userId === 'string' && ObjectId.isValid(userId)) {
+    const result = await addFcmToken(db.collection('users'), { _id: new ObjectId(userId) }, token)
+    if (result.matchedCount > 0) return { success: true, target: 'manager' }
   }
 
-  const normalizedEmail = email.toLowerCase()
-
-  // 2. Tentiamo l'aggiornamento sulla collezione memberships (SOCIO)
-  // Usiamo $addToSet per evitare duplicati nell'array fcm_tokens
-  const memberResult = await db.collection('memberships').updateOne(
-    { 
-      email: normalizedEmail, 
-      association_id: association._id 
-    },
-    { 
-      $addToSet: { fcm_tokens: token },
-      $set: { updated_at: new Date() } 
-    }
-  )
-
-  // 3. Se non è un socio, verifichiamo se è un MANAGER (o Admin)
-  // Questo assicura che anche chi gestisce l'app possa ricevere notifiche
-  if (memberResult.matchedCount === 0) {
-    await db.collection('users').updateOne(
-      { email: normalizedEmail },
-      { 
-        $addToSet: { fcm_tokens: token },
-        $set: { updated_at: new Date() }
-      }
-    )
-    
-    return { 
-      success: true, 
-      target: 'manager',
-      message: 'Token sincronizzato nel profilo utente/manager' 
-    }
-  }
-
-  return { 
-    success: true, 
-    target: 'member',
-    message: 'Token sincronizzato nella membership del socio' 
-  }
+  throw createError({ statusCode: 401, statusMessage: 'Nessuna identità in sessione.' })
 })
