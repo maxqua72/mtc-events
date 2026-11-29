@@ -106,7 +106,7 @@ Gli URL non cambiano. Ogni chiamata deve avere `Authorization: Bearer <CRON_SECR
 
 | Endpoint | Frequenza |
 |---|---|
-| `GET /api/cron/flush-email` | ogni 15–60 minuti (la pagina di stato avvisa se passano più di 2 ore) |
+| `GET /api/cron/flush-email` | una volta al giorno (la pagina di stato avvisa oltre 26 ore). Più spesso non consuma più quota, ma non serve: inviti ed email di prova partono subito. |
 | `GET /api/cron/rolling` | una volta per notte (avviso oltre 26 ore) |
 
 ## 4. Deploy
