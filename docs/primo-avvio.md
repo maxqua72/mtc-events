@@ -46,7 +46,7 @@ Si mettono in `.env` (o `.env.local`), nella root del progetto. Il file non va m
 
 | Variabile | Obbligatoria | Contenuto |
 |---|---|---|
-| `MONGODB_URI` | sì | URI di connessione, ad esempio `mongodb://127.0.0.1:27017`. Senza questa variabile il server usa `mongodb://0.0.0.0:27017/mtc_events`. |
+| `MONGODB_URI` | sì | URI di connessione, ad esempio `mongodb://127.0.0.1:27017`. Senza questa variabile il server usa `mongodb://127.0.0.1:27017/mtc_events`. In produzione con PM2 si può usare `NUXT_MONGODB_URI`, che Nuxt legge al posto di questa. |
 | `ENCRYPTION_KEY` | sì | **Esattamente 32 caratteri.** Cifra email e cognomi dei soci (AES-256-GCM). Senza questa variabile il server non parte. |
 | `NUXT_SESSION_PASSWORD` | sì | Almeno 32 caratteri. Sigilla il cookie di sessione `nuxt-session`. |
 | `CRON_SECRET` | sì | Segreto che protegge gli endpoint `/api/cron/*`. |

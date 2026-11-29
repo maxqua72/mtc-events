@@ -2,7 +2,7 @@
 
 Tutte le azioni per portare in produzione la 1.2.0, in ordine. I dettagli di ogni punto stanno nella voce indicata di [changelog-1.2.0.md](changelog-1.2.0.md).
 
-Produzione oggi: versione 1.1.1, dietro nginx (un sottodominio per app, server condiviso), solo admin e manager; nessun socio inserito; i visitatori installano la PWA da soli. Il dominio non è scritto qui: `<dominio di produzione>` indica l'indirizzo pubblico dell'app.
+Produzione prima del rilascio: versione 1.1.1 con PM2 (file `ecosystem`), dietro nginx (un sottodominio per app, server condiviso), solo admin e manager; i visitatori installano la PWA da soli. Esito e cose rimandate al punto 8. Il repository è pubblico: dominio, percorsi e porta del server non sono scritti qui. `<dominio di produzione>`, `<cartella app>` (cartella dell'app sul server), `<file ecosystem>` (file di PM2 con le variabili), `<script di deploy>`, `<file nginx>` (configurazione del sito) e `<porta>` (porta interna dell'app) indicano i valori reali, annotati fuori dal repository.
 
 **Nessun utente viene disconnesso** al rilascio (voce 12) e **nessuna migrazione parte da sola**. L'unica migrazione (001) è da lanciare a mano dopo il deploy.
 
@@ -64,58 +64,90 @@ Copiare tutto il contenuto di `scripts/audit/check-uploads.mongosh.js` e incolla
 
 ## 2. Backup
 
-Sul server, prima di tutto il resto:
+Sul server, prima di tutto il resto. `mongodump` è un client: **non serve `sudo`**, e i file restano nella home. Host e porta si scrivono esplicitamente e la password la chiede il comando, così l'URI con la password non finisce nella cronologia:
 
 ```bash
-mongodump --uri "<MONGODB_URI>" --db mtcevents --out backup-prima-della-1.2.0
+mongodump --host 127.0.0.1 --port 27017 --username <utente> --authenticationDatabase <db di autenticazione> --db mtcevents --out ~/backup-prima-della-1.2.0
 ```
 
-Conservare anche una copia della cartella attuale dell'app (la 1.1.1), per poter tornare indietro.
+`<db di autenticazione>` è quello in cui l'utente è stato creato, non il suo ruolo. Dall'URI dell'app: il valore di `authSource=` se c'è, altrimenti il database nel percorso (`mongodb://utente:pwd@host:porta/QUESTO`), altrimenti `admin`. Basta un utente con lettura su `mtcevents`. Controllo: `~/backup-prima-della-1.2.0/mtcevents/` contiene i file `.bson` delle collezioni.
+
+Poi la copia dell'app e del pacchetto in uso, per tornare indietro:
+
+```bash
+sudo cp -a <cartella app> <cartella app>-1.1.1
+```
+
+```bash
+mv ~/mtc-events/build.zip ~/mtc-events/build-1.1.1.zip
+```
 
 ## 3. Configurazione
 
-### Variabili d'ambiente (`.env` di produzione)
+### Variabili d'ambiente (PM2: `<file ecosystem>`, blocco `env`)
+
+In produzione l'app gira con PM2 e le variabili stanno nel file `ecosystem`, non in un `.env`. Per vedere quali sono impostate senza stamparne i valori segreti, dalla cartella del file:
+
+```bash
+node -e '
+const cfg = require(require("path").resolve("<file ecosystem>"))
+const SAFE = ["NODE_ENV","PORT","NITRO_PORT","HOST","NITRO_HOST","TRUST_PROXY_HOPS","APP_TIMEZONE","LOG_LEVEL","EMAIL_DAILY_LIMIT","EMAIL_MONTHLY_LIMIT","UPLOAD_MAX_MB"]
+for (const app of cfg.apps || [cfg]) for (const [k, v] of Object.entries(app.env || {})) {
+  const s = String(v)
+  console.log(k, "=", SAFE.includes(k) ? s : /^(https?|mongodb(\+srv)?):\/\//.test(s) ? s.split("://")[0] + "://… (" + s.length + " caratteri)" : "(" + s.length + " caratteri)")
+}'
+```
 
 | Variabile | Azione | Voce |
 |---|---|---|
 | `PUBLIC_BASE_URL` | **Nuova, obbligatoria.** `https://<dominio di produzione>`, senza `/` finale. Senza: inviti e notifiche di prova rispondono 503 e all'avvio il log scrive `[CONFIG] PUBLIC_BASE_URL mancante`. | 8 |
 | `TRUST_PROXY_HOPS` | **Nuova, da impostare a `1`** (nginx davanti). Senza, tutti i client condividono i limiti per IP e pochi errori bloccano tutti per 15 minuti. | 5 |
-| `CRON_SECRET` | Controllare che abbia **almeno 16 caratteri**, altrimenti i cron rispondono 503. | 3 |
+| `HOST` | **Da `0.0.0.0` a `127.0.0.1`.** Con `0.0.0.0` l'app risponde anche sulla sua porta all'IP pubblico, saltando nginx: niente HTTPS e, con `TRUST_PROXY_HOPS=1`, un client potrebbe falsificare `X-Forwarded-For` e aggirare i limiti ai tentativi. Richiede che `proxy_pass` di nginx punti a `127.0.0.1` o `localhost`. | 5 |
+| `NUXT_MONGODB_URI` | È il nome usato in produzione (Nuxt lo legge al posto di `MONGODB_URI`). Host `127.0.0.1` invece di `0.0.0.0`: stesso effetto, ma esplicito. | — |
+| `CRON_SECRET` | Almeno **16 caratteri**, altrimenti i cron rispondono 503. Deve coincidere con quello usato dallo scheduler (`~/.cron_env`). | 3 |
 | `EMAIL_FROM_DOMAIN` | Facoltativa: dominio dei mittenti, se diverso da quello di `PUBLIC_BASE_URL`. Deve essere verificato su Resend. | 8 |
-| `EMAIL_DAILY_LIMIT`, `EMAIL_MONTHLY_LIMIT` | Facoltative (default 90 e 2800). | 8 |
-| `UPLOAD_MAX_MB` | Facoltativa (default 10). | 9 |
-| `APP_TIMEZONE` | Facoltativa (default `Europe/Rome`). | 13 |
+| `EMAIL_DAILY_LIMIT`, `EMAIL_MONTHLY_LIMIT` | Facoltative (default 90 e 2800, sotto il piano gratuito di Resend). | 8 |
+| `UPLOAD_MAX_MB`, `APP_TIMEZONE`, `LOG_LEVEL` | Facoltative (default 10, `Europe/Rome`, `info`). | 9, 13, 17 |
 | `BLIND_INDEX_KEY` | Facoltativa: se manca è derivata da `ENCRYPTION_KEY`. Se la si imposta, farlo **prima** della migrazione 001. | 11 |
-| `LOG_LEVEL` | Facoltativa (default `info` in produzione). | 17 |
+| `NODE_ENV` | Non indispensabile: la build è già in modalità produzione. | — |
+| `RESEND_TEST_RECIPIENT`, `ALGORITHM` | Ignorate in produzione (la prima vale solo fuori produzione, la seconda non è usata dal codice). | — |
 
-`ENCRYPTION_KEY`, `NUXT_SESSION_PASSWORD`, `MONGODB_URI`, `RESEND_API_KEY`, `FIREBASE_SERVICE_ACCOUNT` e `NUXT_PUBLIC_FIREBASE_*` restano **invariate**: cambiare `NUXT_SESSION_PASSWORD` disconnetterebbe tutti, cambiare `ENCRYPTION_KEY` renderebbe illeggibili email e cognomi dei soci.
+`ENCRYPTION_KEY`, `NUXT_SESSION_PASSWORD`, `RESEND_API_KEY`, `FIREBASE_SERVICE_ACCOUNT` e `NUXT_PUBLIC_FIREBASE_*` restano **invariate**: cambiare `NUXT_SESSION_PASSWORD` disconnetterebbe tutti, cambiare `ENCRYPTION_KEY` renderebbe illeggibili email e cognomi dei soci.
 
-### nginx (blocco del sottodominio di mtc-events)
+Le modifiche al file entrano in uso quando PM2 lo rilegge: lo script di deploy fa `pm2 delete` + `pm2 start` del file. Per applicarle senza deploy: `sudo pm2 delete mtc-events && sudo pm2 start <file ecosystem> && sudo pm2 save` (`pm2 restart --update-env` prenderebbe le variabili della shell, non quelle del file).
+
+### nginx (`<file nginx>`)
 
 | Cosa | Perché | Voce |
 |---|---|---|
-| `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;` (o `$remote_addr`) | Con `TRUST_PROXY_HOPS=1` il server legge l'IP del client da questo header; se nginx non lo imposta, il client potrebbe falsificarlo. | 5 |
-| `client_max_body_size 10m;` (almeno `UPLOAD_MAX_MB`) | Il default di nginx è 1 MB: file più grandi vengono rifiutati prima di arrivare all'app. | 9 |
-| Facoltativo: `location /api/cron/ { allow 127.0.0.1; deny all; ... }` | Dietro nginx sulla stessa macchina ogni richiesta sembra locale, quindi il controllo «solo locale» di `/api/cron/rolling` non distingue le chiamate esterne. La protezione resta `CRON_SECRET`; il blocco in nginx è un livello in più. | 3, 5 |
+| `proxy_pass http://127.0.0.1:<porta>;` | Necessario con `HOST=127.0.0.1`. | 5 |
+| `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;` | Con `TRUST_PROXY_HOPS=1` il server legge l'IP del client da questo header. | 5 |
+| `client_max_body_size 10m;` nel blocco `server` HTTPS, dopo `server_name` | Il default di nginx è 1 MB: file più grandi vengono rifiutati prima di arrivare all'app. **Mancava** ed è stato aggiunto con la 1.2.0. | 9 |
 
-Dopo la modifica: `nginx -t` e poi `systemctl reload nginx` (o il comando in uso sul server).
+Procedura: copia del file (`sudo cp <file nginx> <file nginx>.bak-1.1.1`), modifica, `sudo nginx -t` (gli avvisi `protocol options redefined` di altri siti sono preesistenti e innocui), `sudo systemctl reload nginx`.
 
-### Scheduler dei cron
+### Scheduler dei cron (crontab dell'utente)
 
-Gli URL non cambiano. Ogni chiamata deve avere `Authorization: Bearer <CRON_SECRET>` e partire dal server stesso (`http://127.0.0.1:<porta>/api/cron/...` oppure tramite nginx locale):
+Le chiamate partono dal server stesso, con il segreto letto da `~/.cron_env`:
 
-| Endpoint | Frequenza |
+| Orario | Endpoint |
 |---|---|
-| `GET /api/cron/flush-email` | una volta al giorno (la pagina di stato avvisa oltre 26 ore). Più spesso non consuma più quota, ma non serve: inviti ed email di prova partono subito. |
-| `GET /api/cron/rolling` | una volta per notte (avviso oltre 26 ore) |
+| ogni giorno alle 5:00 | `http://127.0.0.1:<porta>/api/cron/rolling` |
+| ogni giorno alle 8:30 | `http://127.0.0.1:<porta>/api/cron/flush-email` |
+
+Una volta al giorno basta anche per la coda email: inviti ed email di prova partono subito, in coda restano solo i nuovi tentativi dopo un errore e le email oltre la quota. La frequenza non cambia il consumo delle quote (la pagina di stato avvisa oltre 26 ore).
 
 ## 4. Deploy
 
-1. In locale, dall'ultima versione di `release/1.2.0`: `npm ci`, `npm test`, `npm run build`. Il `postbuild` (`scripts/build/package-build.mjs`) crea `build.zip` con `.output` e un `mtc-events-deps.json` **completo**.
-2. Sul server lo script di deploy estrae lo zip, copia `mtc-events-deps.json` come `package.json` in `.output/server`, esegue `npm install --omit=dev`, applica la patch di protobufjs e riavvia con PM2 (`delete` + `start` dal file `ecosystem`, che rilegge le variabili). Lo script non cambia.
-3. Nel log di avvio (`sudo pm2 logs mtc-events`) devono comparire `Listening on …` e `Successfully connected to MongoDB`, e nessuna riga `[CONFIG]` di variabili mancanti.
+1. **In locale**, dall'ultima versione di `release/1.2.0`: `npm ci`, `npm test`, `npm run build`. Il `postbuild` (`scripts/build/package-build.mjs`) crea `build.zip` con `.output` e un `mtc-events-deps.json` **completo**. Annotare l'impronta: `(Get-FileHash build.zip -Algorithm SHA256).Hash`.
+2. **Caricamento:** `scp build.zip <utente>@<server>:~/mtc-events/build.zip`, poi sul server `sha256sum ~/mtc-events/build.zip` deve dare la stessa impronta (in minuscolo).
+3. **Deploy:** `bash <script di deploy> 2>&1 | tee ~/deploy-1.2.0.log`. Lo script estrae lo zip in `<cartella app>` (`rsync --delete`), installa le dipendenze in `.output/server` con `npm install --omit=dev`, applica la patch di protobufjs e riavvia con PM2 (`delete` + `start` del file `ecosystem`). L'app resta ferma per circa un minuto.
+4. **Controllo:** `sudo pm2 list` (colonna `↺` ferma a 0), `sudo pm2 logs mtc-events --lines 30 --nostream` (`[FIREBASE ADMIN] ✅`, `Listening on http://127.0.0.1:<porta>`, `Successfully connected to MongoDB`, nessuna riga `[CONFIG]`), `curl -s http://127.0.0.1:<porta>/api/health` → `{"ok":true}`.
+5. **Se l'app non parte:** `sudo pm2 delete mtc-events; sudo rsync -a --delete <cartella app>-1.1.1/ <cartella app>/; sudo pm2 start <file ecosystem>; sudo pm2 save`.
 
-**Perché `mtc-events-deps.json` è cambiato (1.2.0).** `npm install` toglie da `node_modules` tutto ciò che il `package.json` non elenca. Fino alla 1.1.1 l'elenco era scritto a mano, con versioni `latest`: al deploy npm installava le versioni più recenti, diverse da quelle della build, e toglieva i pacchetti non elencati. La 1.2.0, deployata così, non partiva (mancavano `zod`, `node-forge`, `svix`, `jose`, `@grpc/proto-loader`...). Ora il `postbuild` mette nello zip l'elenco completo che Nitro genera per la build (`.output/server/package.json`, versioni esatte) più le voci di `mtc-events-deps.json` del progetto, che resta l'elenco delle librerie inserite nel bundle, con versioni fissate. Inoltre `.output` viene copiata seguendo i collegamenti (junction) che Nitro crea in `node_modules` e che `Compress-Archive` ignorava. Simulato in locale lo script di deploy completo: server avviato, pagine e API rispondono.
+Messaggi attesi e innocui durante il deploy: `find: '<cartella app>/public/': No such file or directory` e `cp: cannot create regular file './package.json': Permission denied`. Il secondo vuol dire che lo script, senza `sudo` su quel `cp`, non copia `mtc-events-deps.json` e `npm install` usa il `package.json` che Nitro mette nella build, che elenca comunque tutte le dipendenze con versioni esatte (da correggere nello script). L'avviso `DEP0060 util._extend` nel log viene da una libreria esterna.
+
+**Perché `mtc-events-deps.json` è cambiato (1.2.0).** `npm install` toglie da `node_modules` tutto ciò che il `package.json` non elenca. Fino alla 1.1.1 l'elenco era scritto a mano, con versioni `latest`: al deploy npm installava le versioni più recenti, diverse da quelle della build, e toglieva i pacchetti non elencati. La 1.2.0, deployata così, non partiva (mancavano `zod`, `node-forge`, `svix`, `jose`, `@grpc/proto-loader`...). Ora il `postbuild` mette nello zip l'elenco completo che Nitro genera per la build (`.output/server/package.json`, versioni esatte) più le voci di `mtc-events-deps.json` del progetto, che resta l'elenco delle librerie inserite nel bundle, con versioni fissate. Inoltre `.output` viene copiata seguendo i collegamenti (junction) che Nitro crea in `node_modules` e che `Compress-Archive` ignorava.
 
 Le nuove collezioni (`rate_limits`, `sessions`, `cron_runs`) e i loro indici si creano da sole al primo uso.
 
@@ -123,44 +155,56 @@ Le nuove collezioni (`rate_limits`, `sessions`, `cron_runs`) e i loro indici si 
 
 ### Migrazione 001 (impronta delle email dei soci)
 
-In produzione oggi le tessere sono poche o nessuna, ma la migrazione va lanciata comunque: finché manca l'impronta, una tessera non si trova per email e non si collega al manager (voce 11). Sul server, con lo stesso `.env` dell'app, dopo aver copiato `scripts/migrations/001-email-blind-index.mongosh.js`:
+Va lanciata anche con poche tessere: finché manca l'impronta, una tessera non si trova per email e non si collega al manager (voce 11). Si usa `mongosh` da riga di comando sul server (**non** la shell di Compass, che non può leggere le chiavi). Copiare lo script: `scp scripts/migrations/001-email-blind-index.mongosh.js <utente>@<server>:~/mtc-events/`.
+
+`ENCRYPTION_KEY` si legge direttamente dal file `ecosystem` e si passa solo al comando: nella cronologia resta il comando, non la chiave. La password di MongoDB la chiede `mongosh`. Prima la prova, senza scritture:
 
 ```bash
-MIGRATION_ENV_FILE=/percorso/.env mongosh "<MONGODB_URI>" --file 001-email-blind-index.mongosh.js
+ENCRYPTION_KEY="$(node -p "require('<file ecosystem>').apps[0].env.ENCRYPTION_KEY")" mongosh "mongodb://127.0.0.1:27017/<db di autenticazione>" --username <utente> --file ~/mtc-events/001-email-blind-index.mongosh.js
 ```
 
-Se il riepilogo è corretto (nessuna email non decifrabile):
+Se il riepilogo dice «Email non decifrabili: 0», si applica con l'indice:
 
 ```bash
-MIGRATION_ENV_FILE=/percorso/.env MIGRATION_APPLY=1 MIGRATION_INDEX=1 mongosh "<MONGODB_URI>" --file 001-email-blind-index.mongosh.js
+MIGRATION_APPLY=1 MIGRATION_INDEX=1 ENCRYPTION_KEY="$(node -p "require('<file ecosystem>').apps[0].env.ENCRYPTION_KEY")" mongosh "mongodb://127.0.0.1:27017/<db di autenticazione>" --username <utente> --file ~/mtc-events/001-email-blind-index.mongosh.js
 ```
 
-È idempotente: rilanciarla non cambia nulla. Le email uguali tra soci (genitore e figlio) sono ammesse.
-
-> **Non dalla shell di Compass.** La migrazione legge le chiavi dal file `.env` (`require('fs')`, `process.env`), che la shell integrata in Compass non offre: va lanciata con `mongosh` da riga di comando, sul server oppure dal PC tramite tunnel SSH. Per non scrivere la password nel comando, si indica solo l'utente e `mongosh` la chiede: `mongosh "mongodb://<host>:<porta>/?authSource=admin" --username <utente> --file ...`.
+È idempotente: rilanciarla non cambia nulla. Le email uguali tra soci (genitore e figlio) sono ammesse. Controllo in Compass: `db.memberships.find({}, { _id: 0, has_email_hash: { $toBool: "$email_hash" } })` → `true` per tutte. Con un file `.env` si può usare `MIGRATION_ENV_FILE=/percorso/.env` al posto di `ENCRYPTION_KEY=...`.
 
 ### Verifiche
 
 | Verifica | Come |
 |---|---|
-| Stato del server | Admin → «Stato del server» (`/admin/stato`): tutte le voci di configurazione in verde, database che risponde. |
+| Stato del server | Admin → «Stato del server» (`/admin/stato`): versione 1.2.0, ambiente `production`, database che risponde, tutte le voci di configurazione in verde. |
 | Email | Nella stessa pagina, «Email di prova» al proprio indirizzo: deve arrivare, con mittente sul dominio verificato. |
-| Cron | Nella stessa pagina, «Esegui ora» su entrambi; entro un giorno devono comparire esecuzioni «scheduler». Se restano in ritardo, lo scheduler non raggiunge l'app o il segreto è sbagliato (401/503). |
+| Cron | «Esegui ora» su entrambi; il giorno dopo, passati gli orari del crontab, l'ultima esecuzione deve risultare «scheduler». Se restano in ritardo, lo scheduler non raggiunge l'app o il segreto è sbagliato (401/503). |
 | Monitoraggio | `GET https://<dominio di produzione>/api/health` risponde `{ "ok": true }`. |
 | Accessi | Admin: login su `/login`. Manager: l'app resta connessa senza reinserire il codice. Visitatore: pagine pubbliche e PWA come prima. |
-| Notifiche push | Procedura di prova su telefono in [primo-avvio.md](primo-avvio.md#procedura-di-prova-su-telefono) (Android e iPhone con app installata), più «Notifica di prova» dalla pagina di stato dopo aver attivato le notifiche dal profilo. |
-| CSP (solo report) | Aprire la console del browser su pagine pubbliche, gestione, PWA installata e notifiche: se non compaiono violazioni CSP, in un rilascio successivo la si può attivare davvero (voce 9). |
-| Versione | In basso nella barra laterale (e nella pagina di stato) compare `v1.2.0`. |
+| Notifiche push | La «Notifica di prova» va ai dispositivi dell'**utente admin**: sul telefono, nell'app installata, entrare come admin (pagina di attivazione → credenziali), profilo → «Attiva notifiche», poi la prova dal PC. Un telefono in modalità «Visitatore» non registra il token. Per i soci: [primo-avvio.md](primo-avvio.md#procedura-di-prova-su-telefono). |
+| CSP (solo report) | Console del browser su pagine pubbliche e gestione: nessun messaggio «Content Security Policy». |
+| Versione | In basso nella barra laterale compare `v1.2.0`. |
 
 ## 6. Cosa cambia per gli utenti
 
 - **Visitatori:** nulla. Le API pubbliche non espongono più i dati dei manager (nome, cognome, email) che la 1.1.1 includeva nei dati dell'ASD (voce 4).
-- **Manager:** restano connessi. Le notifiche si attivano con un tocco dal profilo («Attiva notifiche»), una volta per dispositivo; su iPhone serve l'app installata sulla Home. I soci non si cancellano più: si chiude la tessera.
+- **Manager:** restano connessi come manager. Le notifiche si attivano con un tocco dal profilo («Attiva notifiche»), una volta per dispositivo; su iPhone serve l'app installata sulla Home. I soci non si cancellano più: si chiude la tessera.
 - **Admin:** nuove voci «Documenti legali» e «Stato del server»; le ASD si archiviano invece di essere cancellate; «Disconnetti da tutti i dispositivi» nella scheda del manager.
-- **Soci** (quando verranno inseriti): codice una volta, poi l'app resta attiva senza scadenza finché la tessera è valida.
+- **Soci:** chi aveva attivato la tessera con la 1.1.1 torna «Visitatore» e reinserisce il codice **una volta** (voce 10); poi l'app resta attiva senza scadenza finché la tessera è valida.
 
 ## 7. Dopo il rilascio
 
 - **Log della 1.1.x:** quelli già scritti sul server possono contenere email, codici manager e dati FCM. Trattarli come riservati ed eventualmente cancellarli o ruotarli (voce 6).
-- **Tornare indietro:** rimettere la cartella della 1.1.1 e riavviare. I dati aggiunti dalla 1.2.0 (`email_hash`, `sessions`, `rate_limits`, `cron_runs`, `archived_at`) non danno fastidio alla 1.1.1. Ripristinare il backup del punto 2 solo se serve davvero: si perderebbero i dati inseriti dopo.
-- **Rami git:** dopo il rilascio, `release/1.2.0` va unito in `main` e si mette il tag `v1.2.0`.
+- **Tornare indietro:** rimettere la cartella della 1.1.1 e riavviare (comando al punto 4). I dati aggiunti dalla 1.2.0 (`email_hash`, `sessions`, `rate_limits`, `cron_runs`, `archived_at`) non danno fastidio alla 1.1.1. Ripristinare il backup del punto 2 solo se serve davvero: si perderebbero i dati inseriti dopo.
+- **Rami git:** `feat/1.2.0-rilascio` in `release/1.2.0`, poi `release/1.2.0` in `main` con il tag `v1.2.0`.
+
+## 8. Esito del rilascio (29/11/2026)
+
+Rilasciata la 1.2.0 seguendo questa guida. Controlli del punto 1 tutti puliti (nessun documento bloccato, nessun giorno doppio, file caricati regolari); tessere aggiornate dalla migrazione 001; email di prova, cron, health, pagine pubbliche e CSP verificati. Le note sulla configurazione del server e le verifiche rimandate sono annotate fuori dal repository.
+
+Miglioramenti previsti nel codice (1.2.1):
+
+| Cosa | Dettaglio |
+|---|---|
+| Pagina di stato | Mostrare anche il messaggio d'errore di Firebase, non solo il codice. |
+| Service worker della PWA | `non-precached-url "/"` di workbox (preesistente dalla 1.1.1): togliere `navigateFallback: '/'` da `nuxt.config.ts`, la pagina `/` non è precaricata in un'app SSR. |
+| CSP | Se la console resta pulita nelle prossime settimane, passare da Report-Only a CSP attiva (voce 9). |
