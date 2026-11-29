@@ -20,5 +20,14 @@ if (!admin.apps.length) {
     console.error(`[FIREBASE ADMIN] ❌ Inizializzazione fallita (${e?.code || e?.name || 'errore'}): controllare FIREBASE_SERVICE_ACCOUNT.`)
   }
 }
-export const fbMessaging = admin.messaging()
+// Senza FIREBASE_SERVICE_ACCOUNT valido l'app deve partire lo stesso (notifiche disattivate):
+// admin.messaging() all'avvio farebbe cadere il server, quindi viene chiamato solo all'invio.
+export const fbMessaging = {
+  sendEach: (...args: Parameters<ReturnType<typeof admin.messaging>['sendEach']>) => {
+    if (!admin.apps.length) {
+      throw createError({ statusCode: 503, statusMessage: 'Notifiche non configurate sul server (FIREBASE_SERVICE_ACCOUNT).' })
+    }
+    return admin.messaging().sendEach(...args)
+  }
+}
 export const fbAdmin = admin

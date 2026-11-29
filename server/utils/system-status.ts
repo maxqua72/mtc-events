@@ -19,7 +19,9 @@ export interface ConfigCheck { key: string, ok: boolean, level: 'ok' | 'warning'
 
 /** Controlli sulla configurazione (variabili d'ambiente), senza valori */
 export const configChecks = (env: Record<string, string | undefined> = process.env): ConfigCheck[] => {
-  const production = env.NODE_ENV === 'production'
+  // Nella build `process.env.NODE_ENV` è sostituito con "production": vale anche se PM2 non lo imposta.
+  // Una NODE_ENV esplicita nell'ambiente passato (test) ha la precedenza.
+  const production = env.NODE_ENV ? env.NODE_ENV === 'production' : process.env.NODE_ENV === 'production'
   const checks: ConfigCheck[] = []
   const add = (key: string, ok: boolean, note: string, required = true) =>
     checks.push({ key, ok, level: ok ? 'ok' : (required ? 'error' : 'warning'), note })

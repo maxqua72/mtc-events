@@ -88,6 +88,18 @@ describe('controlli di configurazione', () => {
     expect(level('FIREBASE_SERVICE_ACCOUNT')).toBe('warning')
   })
 
+  it('senza NODE_ENV nell\'ambiente vale quella del processo (nella build: production)', () => {
+    const saved = process.env.NODE_ENV
+    process.env.NODE_ENV = 'production'
+    try {
+      const { NODE_ENV: _omit, ...withoutNodeEnv } = prod
+      const checks = configChecks({ ...withoutNodeEnv, PUBLIC_BASE_URL: '' })
+      expect(checks.find(c => c.key === 'PUBLIC_BASE_URL')?.level).toBe('error')
+    } finally {
+      process.env.NODE_ENV = saved
+    }
+  })
+
   it('in sviluppo PUBLIC_BASE_URL e TRUST_PROXY_HOPS possono mancare', () => {
     const checks = configChecks({ ...prod, NODE_ENV: 'development', PUBLIC_BASE_URL: '', TRUST_PROXY_HOPS: '' })
     expect(checks.find(c => c.key === 'PUBLIC_BASE_URL')?.level).toBe('ok')

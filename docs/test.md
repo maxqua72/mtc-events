@@ -93,9 +93,9 @@ Nei test degli handler, gli helper di `server/utils` usati come globali (`valida
 | `rate-limit.test.ts` (22 test) | 429 dopo il limite di errori con `Retry-After`; i successi e gli errori 500 non contano; scadenza della finestra e azzeramento; limiti separati per IP; IP dal socket, da `X-Forwarded-For` solo con `TRUST_PROXY_HOPS`; codici soci e manager sull'alfabeto leggibile; policy e verifica della password; handler di login e cambio password: niente `temp_token`, sessione aperta, 400 con operatori Mongo, 429 dopo 5 errori anche con la password giusta, stessa risposta per utente inesistente e password sbagliata, contatori condivisi. |
 | `crypto-utils.test.ts` (7 test) | encrypt/decrypt reversibili, IV casuale, formato `iv:tag:testo`, dati in chiaro passano invariati, dato manomesso rifiutato, mascheramento email/cognome, hash password compatibile con il login. |
 
-| `system-status.test.ts` (10 test) | Registro dei cron: esecuzione riuscita con riepilogo, errore ripulito (niente email) e rilanciato, task sconosciuto rifiutato senza eseguirlo; ultima esecuzione, ultima riuscita e ritardo; controlli di configurazione: tutto ok senza mai riportare i valori, errori e avvisi in produzione, tolleranze in sviluppo; logger: livello di default e `LOG_LEVEL`, niente scrittura sotto il livello. |
+| `system-status.test.ts` (11 test) | Registro dei cron: esecuzione riuscita con riepilogo, errore ripulito (niente email) e rilanciato, task sconosciuto rifiutato senza eseguirlo; ultima esecuzione, ultima riuscita e ritardo; controlli di configurazione: tutto ok senza mai riportare i valori, errori e avvisi in produzione (anche senza `NODE_ENV` nell'ambiente, come con PM2), tolleranze in sviluppo; logger: livello di default e `LOG_LEVEL`, niente scrittura sotto il livello. |
 
-Totale: 226 test.
+Totale: 227 test.
 
 ## Lint e controllo prima del commit (1.2.0)
 

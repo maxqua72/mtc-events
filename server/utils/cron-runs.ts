@@ -5,7 +5,9 @@
 
 export const CRON_TASKS: Record<string, { label: string, endpoint: string, maxAgeHours: number }> = {
   'generators/rolling': { label: 'Eventi ricorrenti (rolling)', endpoint: '/api/cron/rolling', maxAgeHours: 26 },
-  'email/flush': { label: 'Coda email', endpoint: '/api/cron/flush-email', maxAgeHours: 2 }
+  // Basta una volta al giorno: inviti ed email di prova partono subito; la coda raccoglie solo
+  // i nuovi tentativi dopo un errore e ciò che supera la quota del giorno.
+  'email/flush': { label: 'Coda email', endpoint: '/api/cron/flush-email', maxAgeHours: 26 }
 }
 
 const COLLECTION = 'cron_runs'

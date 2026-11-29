@@ -28,6 +28,7 @@ Il piano completo e le priorità sono in `analisi-mtc-events.md` (sezioni 7 e 8)
 | 15 | asd-lifecycle | `feat/1.2.0-asd-lifecycle` | ✅ in `release/1.2.0` |
 | 16 | fcm-sw | `feat/1.2.0-fcm-sw` | ✅ in `release/1.2.0` |
 | 17 | tooling (lint, log, pagina di stato) | `feat/1.2.0-tooling` | ✅ in `release/1.2.0` |
+| — | Guida di rilascio e versione 1.2.0 | `feat/1.2.0-rilascio` | ✅ in `release/1.2.0` (rilasciata in produzione il 29/11/2026) |
 
 ---
 
@@ -416,3 +417,11 @@ Dettagli: pagina di stato in [primo-avvio.md](primo-avvio.md#controllare-che-i-c
 **Compatibilità con i dati di produzione:** ✅ nessuna migrazione. Nuova collezione `cron_runs`, creata al primo uso con un indice TTL (90 giorni). La prova email usa la coda come le altre email (tipo `test`) e conta nelle quote.
 
 **Rilascio:** facoltativo `LOG_LEVEL` (senza, in produzione vale `info`). Dopo il rilascio, aprire `/admin/stato`: tutte le voci di configurazione in verde e, entro un giorno, entrambi i cron con un'esecuzione «scheduler».
+
+---
+
+## — Guida di rilascio e versione 1.2.0
+
+Nuovo [rilascio-1.2.0.md](rilascio-1.2.0.md): tutte le azioni per la produzione raccolte dalle voci precedenti, in ordine (controlli in sola lettura, backup, variabili, nginx, scheduler, deploy, migrazione 001, verifiche, cosa cambia per gli utenti, come tornare indietro). Versione dell'app portata a `1.2.0` in `package.json`. Nuovo `scripts/audit/check-uploads.mongosh.js`: il controllo dei file caricati da incollare nella shell di Compass, che non ha `Buffer` né `require` (provato sul DB di produzione: 33 file, nessun problema). Il punto 1 della guida contiene le query già pronte. La pagina di stato considera in ritardo la coda email dopo 26 ore (prima 2): in produzione il cron gira una volta al giorno e basta. Controlli di configurazione corretti quando PM2 non imposta `NODE_ENV`. **Pacchetto di deploy:** `build.zip` ora contiene l'elenco completo delle dipendenze con versioni esatte e i pacchetti che Nitro collega con junction (prima mancavano e la 1.2.0 non partiva dopo lo script di deploy); dettagli nel punto 4 della guida. Firebase: senza `FIREBASE_SERVICE_ACCOUNT` valido il server parte comunque (prima si fermava all'avvio) e le notifiche di prova rispondono 503. La guida riporta la procedura eseguita davvero in produzione (PM2, `ecosystem`, nginx, crontab, script di deploy, migrazione con la chiave letta dal file `ecosystem`) e, al punto 8, l'esito. Percorsi, porta e file del server e i punti aperti della sua configurazione non sono nella guida (il repository è pubblico). Valore di riserva dell'URI di MongoDB: `127.0.0.1` invece di `0.0.0.0`.
+
+**Compatibilità con i dati di produzione:** ✅ solo documentazione e numero di versione.

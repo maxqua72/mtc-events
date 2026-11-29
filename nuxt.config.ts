@@ -23,7 +23,7 @@ export default defineNuxtConfig({
   },
   runtimeConfig: {
     // Le chiavi qui dentro sono visibili solo Server-side
-    mongodbUri: process.env.MONGODB_URI || 'mongodb://0.0.0.0:27017/mtc_events',
+    mongodbUri: process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/mtc_events',
 
     session: {
       name: 'nuxt-session',

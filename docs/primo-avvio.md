@@ -46,7 +46,7 @@ Si mettono in `.env` (o `.env.local`), nella root del progetto. Il file non va m
 
 | Variabile | Obbligatoria | Contenuto |
 |---|---|---|
-| `MONGODB_URI` | sì | URI di connessione, ad esempio `mongodb://127.0.0.1:27017`. Senza questa variabile il server usa `mongodb://0.0.0.0:27017/mtc_events`. |
+| `MONGODB_URI` | sì | URI di connessione, ad esempio `mongodb://127.0.0.1:27017`. Senza questa variabile il server usa `mongodb://127.0.0.1:27017/mtc_events`. In produzione con PM2 si può usare `NUXT_MONGODB_URI`, che Nuxt legge al posto di questa. |
 | `ENCRYPTION_KEY` | sì | **Esattamente 32 caratteri.** Cifra email e cognomi dei soci (AES-256-GCM). Senza questa variabile il server non parte. |
 | `NUXT_SESSION_PASSWORD` | sì | Almeno 32 caratteri. Sigilla il cookie di sessione `nuxt-session`. |
 | `CRON_SECRET` | sì | Segreto che protegge gli endpoint `/api/cron/*`. |
@@ -333,7 +333,7 @@ L'app non pianifica nulla da sola: i task Nitro vanno richiamati dall'esterno.
 
 | Endpoint | Task | Frequenza consigliata | Vincoli |
 |---|---|---|---|
-| `GET /api/cron/flush-email` | `email/flush`: invia le email rimaste in coda | ogni 15–60 minuti | header `Authorization: Bearer <CRON_SECRET>` |
+| `GET /api/cron/flush-email` | `email/flush`: invia le email rimaste in coda | una volta al giorno (o più spesso, se si vuole) | header `Authorization: Bearer <CRON_SECRET>` |
 | `GET /api/cron/rolling` | `generators/rolling`: genera gli eventi dei generatori | una volta per notte | stesso header; **solo dalla stessa macchina** |
 
 Risposte (dalla 1.2.0):
@@ -351,6 +351,8 @@ Risposte (dalla 1.2.0):
 - con un reverse proxy su un'altra macchina, `rolling` risponde sempre 403;
 - in sviluppo (`npm run dev`) il server sta dietro il proxy di `nuxi`, che non passa l'indirizzo del socket: in quel caso, e solo in sviluppo, si usa l'**ultimo** valore di `X-Forwarded-For`, quello scritto dal proxy.
 
+La frequenza della coda email non cambia il numero di email inviate né il consumo delle quote: ogni email parte una sola volta (chiave di idempotenza), il controllo delle quote giornaliera e mensile avviene a ogni passaggio, e gli inviti e l'email di prova non aspettano il cron. In coda restano solo i nuovi tentativi dopo un errore temporaneo (al massimo 5) e le email oltre la quota del giorno.
+
 Lancio manuale in locale, da PowerShell:
 
 ```powershell
@@ -367,7 +369,7 @@ In produzione si usa lo scheduler del server, ad esempio Task Scheduler o cron, 
 
 ### Controllare che i cron girino (1.2.0)
 
-Ogni esecuzione, dallo scheduler o dalla pagina di stato, viene registrata nella collezione `cron_runs` (data, durata, esito, breve riepilogo; le voci si cancellano da sole dopo 90 giorni). La pagina **`/admin/stato`** (barra laterale → «Stato del server») mostra per ogni task l'ultima esecuzione, l'ultima riuscita e un avviso se è passato troppo tempo (rolling: più di 26 ore; coda email: più di 2 ore), segno che lo scheduler non è configurato o non raggiunge l'app. Il pulsante «Esegui ora» lancia il task subito, senza `CRON_SECRET`.
+Ogni esecuzione, dallo scheduler o dalla pagina di stato, viene registrata nella collezione `cron_runs` (data, durata, esito, breve riepilogo; le voci si cancellano da sole dopo 90 giorni). La pagina **`/admin/stato`** (barra laterale → «Stato del server») mostra per ogni task l'ultima esecuzione, l'ultima riuscita e un avviso se è passato troppo tempo (più di 26 ore per entrambi), segno che lo scheduler non è configurato o non raggiunge l'app. Il pulsante «Esegui ora» lancia il task subito, senza `CRON_SECRET`.
 
 La stessa pagina mostra la configurazione (solo se ogni variabile c'è ed è valida, mai il valore), lo stato del database, la coda email con le quote, i dispositivi registrati per le notifiche, e ha due prove:
 
