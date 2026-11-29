@@ -10,21 +10,57 @@ Produzione oggi: versione 1.1.1, dietro nginx (un sottodominio per app, server c
 
 ## 1. Prima del deploy: controlli in sola lettura sul DB di produzione
 
-In `mongosh`, dopo `use mtcevents`. Restituiscono solo conteggi.
+Tutti i controlli di questo punto **leggono soltanto** e restituiscono conteggi o elenchi senza dati personali. Si incollano nella shell di **MongoDB Compass** (scheda «MONGOSH» in basso) già collegata e autenticata al DB di produzione, oppure in `mongosh`: non servono URI, password né il progetto. Prima di tutto:
 
-| Controllo | Voce | Se il risultato non è 0 / vuoto |
-|---|---|---|
-| Orari, link, titoli, slug e colori non validi in eventi, generatori, ASD | 7 | Quei documenti non si salvano dal form finché il manager non corregge il campo indicato nell'errore. Correggerli prima o dopo, a mano o dal form. |
-| Email in coda per tipo e stato (`db.email_queue.aggregate(...)`) | 8 | Gli inviti ai soci della 1.1.x in `failed` non vengono ritentati: reinviarli dalla pagina soci. |
-| Giorni doppi dello stesso generatore | 13 | Cancellare a mano i doppioni (uno per giorno); altrimenti l'indice unico del rolling non si crea (log `[ROLLING]`). |
-
-E dal PC, con la `MONGODB_URI` di produzione (anche tramite tunnel SSH):
-
-```powershell
-node scripts/audit/check-uploads.mjs
+```js
+use mtcevents
 ```
 
-Elenca i file caricati fuori whitelist (png, jpg, webp, pdf, svg senza script): dalla 1.2.0 si scaricano invece di aprirsi nella pagina. Se ce ne sono, ricaricarli in un formato ammesso (voce 9).
+**1a. Documenti che il form non salverebbe più (voce 7)**
+
+```js
+const t = { $nin: [null, ""], $not: /^\d{1,2}:\d{2}(:\d{2})?$/ }
+const l = /^\s*(?!(https?|mailto|tel):)[a-z][a-z0-9+.-]*:/i
+const links = ["link_registration", "link_flyer", "image_url", "link_map", "map_url", "registration_sections.link"]
+for (const c of ["events", "generators"]) print(c, JSON.stringify({
+  orari: db[c].countDocuments({ $or: [{ start_time: t }, { end_time: t }, { program: { $elemMatch: { $or: [{ start_time: t }, { end_time: t }] } } }] }),
+  link: db[c].countDocuments({ $or: links.map(f => ({ [f]: l })) }),
+  senzaTitolo: db[c].countDocuments({ $or: [{ title: { $exists: false } }, { title: "" }, { title: null }] })
+}))
+print("asd", db.associations.countDocuments({ $or: [{ slug: { $not: /^[a-z0-9][a-z0-9_-]*$/ } }, { theme_color: { $nin: [null, ""], $not: /^(#[0-9a-fA-F]{3,8}|[a-zA-Z]{3,30})$/ } }] }))
+```
+
+Atteso: tutti 0. Altrimenti quei documenti non si salvano dal form finché il manager non corregge il campo indicato nell'errore.
+
+**1b. Email in coda per tipo e stato (voce 8)**
+
+```js
+db.email_queue.aggregate([{ $group: { _id: { type: "$type", status: "$status" }, n: { $sum: 1 } } }])
+```
+
+Le email `failed` della 1.1.x non vengono ritentate. Gli inviti ai soci (`type: "invite"`) falliti vanno reinviati dalla pagina soci, se il socio esiste ancora.
+
+**1c. Giorni doppi dello stesso generatore (voce 13)**
+
+```js
+db.events.aggregate([{ $match: { generator_id: { $exists: true } } }, { $group: { _id: { g: "$generator_id", d: { $dateToString: { format: "%Y-%m-%d", date: "$start_date", timezone: "Europe/Rome" } } }, n: { $sum: 1 } } }, { $match: { n: { $gt: 1 } } }, { $count: "giorni_doppi" }])
+```
+
+Atteso: nessun risultato. Altrimenti cancellare a mano i doppioni (uno per giorno), o l'indice unico del rolling non si crea (log `[ROLLING]`).
+
+**1d. Tessere: stato e scadenza (voci 10, 11, 15)**
+
+```js
+db.memberships.find({}, { _id: 0, status: 1, expiry_date: 1, has_email_hash: { $toBool: "$email_hash" } })
+```
+
+Dalla 1.2.0 una tessera conta solo se `status` è `active` e `expiry_date` è nel futuro: le altre risultano chiuse (si rinnovano dalla pagina soci). `has_email_hash` è `null` finché non si lancia la migrazione 001 (punto 5).
+
+**1e. File caricati (voce 9)**
+
+Copiare tutto il contenuto di `scripts/audit/check-uploads.mongosh.js` e incollarlo nella shell. Atteso: `totale: N` con `nonAmmessi`, `tipoDiverso`, `troppoGrandi` e `senzaDati` vuoti. I file `nonAmmessi` dalla 1.2.0 si scaricano invece di aprirsi nella pagina: ricaricarli in PNG, JPG, WEBP o PDF. In alternativa, dal PC con la `MONGODB_URI` di produzione: `node scripts/audit/check-uploads.mjs`.
+
+> Se incollando un blocco compare `Identifier '…' has already been declared`, le costanti di un blocco precedente sono rimaste nella sessione: chiudere e riaprire la shell. Lo script 1e non ha questo problema.
 
 ## 2. Backup
 
@@ -99,6 +135,8 @@ MIGRATION_ENV_FILE=/percorso/.env MIGRATION_APPLY=1 MIGRATION_INDEX=1 mongosh "<
 ```
 
 È idempotente: rilanciarla non cambia nulla. Le email uguali tra soci (genitore e figlio) sono ammesse.
+
+> **Non dalla shell di Compass.** La migrazione legge le chiavi dal file `.env` (`require('fs')`, `process.env`), che la shell integrata in Compass non offre: va lanciata con `mongosh` da riga di comando, sul server oppure dal PC tramite tunnel SSH. Per non scrivere la password nel comando, si indica solo l'utente e `mongosh` la chiede: `mongosh "mongodb://<host>:<porta>/?authSource=admin" --username <utente> --file ...`.
 
 ### Verifiche
 
