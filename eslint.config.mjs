@@ -41,8 +41,8 @@ export default withNuxt(
   },
   {
     // Script per mongosh: globali della shell
-    files: ['scripts/migrations/*.mongosh.js'],
-    languageOptions: { globals: { db: 'readonly', print: 'readonly', quit: 'readonly', require: 'readonly', process: 'readonly', Buffer: 'readonly' } }
+    files: ['scripts/**/*.mongosh.js'],
+    languageOptions: { globals: { db: 'readonly', print: 'readonly', printjson: 'readonly', quit: 'readonly', require: 'readonly', process: 'readonly', Buffer: 'readonly' } }
   },
   {
     files: ['scripts/**/*.mjs'],
