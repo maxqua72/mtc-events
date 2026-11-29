@@ -24,7 +24,7 @@ Questa cartella è versionata (tranne l'analisi) e viene aggiornata a ogni inter
 | `scripts/audit/check-uploads.mongosh.js` | Lo stesso controllo dei file caricati, da incollare nella shell di MongoDB Compass (o in `mongosh`) già autenticata, oppure `mongosh "<URI>" --file ...`. Solo letture. |
 | `node scripts/audit/check-uploads.mjs` | Controllo in sola lettura dei file caricati (tipi non ammessi, tipo dichiarato diverso dal contenuto, file troppo grandi). Usa `MONGODB_URI`. |
 | `mongosh "<URI>" --file scripts/migrations/001-email-blind-index.mongosh.js` | Migrazione 001 (`email_hash` dei soci), con `MIGRATION_ENV_FILE`. Di default in prova; scrive solo con `MIGRATION_APPLY=1`. Vedi la voce 11 del changelog. |
-| `npm run build` | Build di produzione in `.output/`; il `postbuild` crea `build.zip` (solo Windows, PowerShell). |
+| `npm run build` | Build di produzione in `.output/`; il `postbuild` (`scripts/build/package-build.mjs`) crea `build.zip` con `.output` e l'elenco completo delle dipendenze per il server (solo Windows, PowerShell). |
 
 ## Migrazioni
 

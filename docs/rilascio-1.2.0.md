@@ -111,10 +111,11 @@ Gli URL non cambiano. Ogni chiamata deve avere `Authorization: Bearer <CRON_SECR
 
 ## 4. Deploy
 
-1. In locale, dall'ultima versione di `release/1.2.0`: `npm ci`, `npm test`, `npm run build`. Il `postbuild` crea `build.zip` (`.output` + `mtc-events-deps.json`).
-2. Le dipendenze di runtime esterne (`mtc-events-deps.json`) **non cambiano** rispetto alla 1.1.1: l'unica nuova dipendenza, `zod`, è già inclusa in `.output`.
-3. Sul server: fermare l'app, sostituire i file con il contenuto di `build.zip` come per i rilasci precedenti, aggiornare `.env` (punto 3), riavviare.
-4. Nel log di avvio non devono comparire righe `[CONFIG]` di variabili mancanti.
+1. In locale, dall'ultima versione di `release/1.2.0`: `npm ci`, `npm test`, `npm run build`. Il `postbuild` (`scripts/build/package-build.mjs`) crea `build.zip` con `.output` e un `mtc-events-deps.json` **completo**.
+2. Sul server lo script di deploy estrae lo zip, copia `mtc-events-deps.json` come `package.json` in `.output/server`, esegue `npm install --omit=dev`, applica la patch di protobufjs e riavvia con PM2 (`delete` + `start` dal file `ecosystem`, che rilegge le variabili). Lo script non cambia.
+3. Nel log di avvio (`sudo pm2 logs mtc-events`) devono comparire `Listening on …` e `Successfully connected to MongoDB`, e nessuna riga `[CONFIG]` di variabili mancanti.
+
+**Perché `mtc-events-deps.json` è cambiato (1.2.0).** `npm install` toglie da `node_modules` tutto ciò che il `package.json` non elenca. Fino alla 1.1.1 l'elenco era scritto a mano, con versioni `latest`: al deploy npm installava le versioni più recenti, diverse da quelle della build, e toglieva i pacchetti non elencati. La 1.2.0, deployata così, non partiva (mancavano `zod`, `node-forge`, `svix`, `jose`, `@grpc/proto-loader`...). Ora il `postbuild` mette nello zip l'elenco completo che Nitro genera per la build (`.output/server/package.json`, versioni esatte) più le voci di `mtc-events-deps.json` del progetto, che resta l'elenco delle librerie inserite nel bundle, con versioni fissate. Inoltre `.output` viene copiata seguendo i collegamenti (junction) che Nitro crea in `node_modules` e che `Compress-Archive` ignorava. Simulato in locale lo script di deploy completo: server avviato, pagine e API rispondono.
 
 Le nuove collezioni (`rate_limits`, `sessions`, `cron_runs`) e i loro indici si creano da sole al primo uso.
 
