@@ -68,8 +68,11 @@ const { isPWA } = usePwaUtils()
 const asdSlug = computed(() => route.params.asd_slug)
 
 // Su Android il tasto c'è anche senza la richiesta del browser: porta alle istruzioni di /installa
+// Solo dopo il montaggio: il server non conosce il dispositivo e disegna la barra senza tasto
+const mounted = ref(false)
+onMounted(() => { mounted.value = true })
 const showInstall = computed(() => {
-  if (pwaStore.isAlreadyStandalone || isPWA()) return false
+  if (!mounted.value || pwaStore.isAlreadyStandalone || isPWA()) return false
   return pwaStore.canInstall || (pwaStore.platform === 'android' && !!asdSlug.value)
 })
 
