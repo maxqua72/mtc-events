@@ -270,6 +270,7 @@ Limiti noti:
 | `/admin`, `/admin/legal` | admin | Gestione ASD e manager; pubblicazione documenti legali (raggiungibile da «Documenti legali» nella barra laterale e in cima a `/admin`, 1.2.0). |
 | `/admin/stato` | admin | Stato del server (1.2.0): configurazione, database, cron, coda email, notifiche, con le prove. Dalla barra laterale, «Stato del server». |
 | `/<slug>` , `/<slug>/events`, `/<slug>/events/<id>` | tutti | Pagine pubbliche dell'ASD. |
+| `/<slug>/installa` | tutti | Installazione dell'app dell'ASD, con istruzioni in base al dispositivo (1.2.1). Senza login; è il link da mettere sul sito dell'ASD. |
 | `/<slug>/join` | soci, manager, admin | Attivazione con codice (6 o 9 caratteri) o credenziali; accettazione documenti legali. |
 | `/<slug>/manager/...` | manager dell'ASD, admin | dashboard, events, generators, memberships, resources. |
 

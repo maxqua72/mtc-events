@@ -58,10 +58,18 @@ onUnmounted(() => {
   window.removeEventListener('online', refreshNuxtData)
 })
 
+// Un solo manifest per pagina, scelto qui: quello dell'ASD nelle sue pagine, altrimenti quello
+// generico. Con due manifest il browser potrebbe installare l'app sbagliata.
+const route = useRoute()
 useHead({
   link: [
-    // Aggiungi manualmente il link al manifest
-    { rel: 'manifest', href: '/manifest.webmanifest' }
+    {
+      rel: 'manifest',
+      key: 'manifest',
+      href: () => route.params.asd_slug
+        ? `/api/pwa/${route.params.asd_slug}/manifest.json`
+        : '/manifest.webmanifest'
+    }
   ]
 })
 </script>
