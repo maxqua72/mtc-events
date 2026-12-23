@@ -7,7 +7,7 @@ Un paragrafo per ogni intervento chiuso: cosa cambia, impatto sugli utenti, **co
 | # | Intervento | Branch | Stato |
 |---|---|---|---|
 | — | Analisi della funzione Biblioteca | `feat/1.2.1-biblioteca-analisi` | ✅ in `release/1.2.1` |
-| 1 | Pagina di installazione dell'app | `feat/1.2.1-pagina-installazione` | 🔶 da approvare |
+| 1 | Pagina di installazione dell'app | `feat/1.2.1-pagina-installazione` | ✅ in `release/1.2.1` |
 
 ---
 
