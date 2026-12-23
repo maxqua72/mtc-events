@@ -1,7 +1,7 @@
 {
   "name": "mtc-events",
   "type": "module",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "private": true,
   "scripts": {
     "build": "nuxt build",
@@ -9,6 +9,7 @@
     "dev": "nuxt dev",
     "generate": "nuxt generate",
     "preview": "nuxt preview",
+    "start:local": "node scripts/build/start-local.mjs",
     "postinstall": "nuxt prepare",
     "test": "vitest run",
     "test:watch": "vitest",

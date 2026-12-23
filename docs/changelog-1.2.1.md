@@ -1,6 +1,6 @@
 # Changelog e stato degli interventi della 1.2.1
 
-Un paragrafo per ogni intervento chiuso: cosa cambia, impatto sugli utenti, **compatibilità con i dati di produzione**, come verificarlo. La 1.2.0 è in [changelog-1.2.0.md](changelog-1.2.0.md); la procedura di rilascio di riferimento è [rilascio-1.2.0.md](rilascio-1.2.0.md).
+Un paragrafo per ogni intervento chiuso: cosa cambia, impatto sugli utenti, **compatibilità con i dati di produzione**, come verificarlo. La 1.2.0 è in [changelog-1.2.0.md](changelog-1.2.0.md); la procedura di rilascio è [rilascio-1.2.1.md](rilascio-1.2.1.md).
 
 ## Stato
 
@@ -8,6 +8,7 @@ Un paragrafo per ogni intervento chiuso: cosa cambia, impatto sugli utenti, **co
 |---|---|---|---|
 | — | Analisi della funzione Biblioteca | `feat/1.2.1-biblioteca-analisi` | ✅ in `release/1.2.1` |
 | 1 | Pagina di installazione dell'app | `feat/1.2.1-pagina-installazione` | ✅ in `release/1.2.1` |
+| 2 | Preparazione del rilascio | `feat/1.2.1-rilascio` | 🔶 da approvare |
 
 ---
 
@@ -46,3 +47,12 @@ L'installazione non può partire da sola: i browser richiedono un tocco.
 **Dopo il rilascio:** sul sito dell'ASD il pulsante va puntato a `https://<dominio>/<slug>/installa`. Il link agli eventi continua a funzionare.
 
 **Verifica:** procedura in [primo-avvio.md](primo-avvio.md#prova-della-pagina-di-installazione). Con la build di produzione e in HTTPS, su un Android e un iPhone veri.
+
+---
+
+## 2 — Preparazione del rilascio
+
+- Versione portata a 1.2.1 e guida [rilascio-1.2.1.md](rilascio-1.2.1.md).
+- Nuovo `npm run start:local` (`scripts/build/start-local.mjs`): avvia sul PC la build di produzione, che con il solo `node .output/server/index.mjs` non partiva per un import di `protobufjs`. Sul server non cambia nulla: ci pensa lo script di deploy.
+
+**Compatibilità con i dati di produzione:** ✅ nessun effetto.

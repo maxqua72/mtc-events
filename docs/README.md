@@ -7,6 +7,7 @@
 | [log.md](log.md) | Cosa si può scrivere nei log, come registrare un errore (`safeError`), controllo automatico. |
 | [test.md](test.md) | Come eseguire e scrivere i test automatici (`npm test`). |
 | [rilascio-1.2.0.md](rilascio-1.2.0.md) | Rilascio in produzione della 1.2.0: controlli, backup, variabili, nginx, scheduler, deploy, migrazione 001, verifiche. |
+| [rilascio-1.2.1.md](rilascio-1.2.1.md) | Rilascio in produzione della 1.2.1: backup, deploy, controlli, prova della pagina di installazione, ritorno alla 1.2.0. |
 | [changelog-1.2.1.md](changelog-1.2.1.md) | Stato degli interventi della 1.2.1. |
 | [biblioteca-requisiti-e-design.md](biblioteca-requisiti-e-design.md) | Funzione Biblioteca (sviluppo futuro): analisi d'impatto sul codice, requisiti, design (modello dati, prestiti, bibliotecari, API, CSV, metadati da ISBN), decisioni e piano a fasi. |
 | [changelog-1.2.0.md](changelog-1.2.0.md) | Stato degli interventi della 1.2.0 e degli hotfix, con impatto e compatibilità con i dati di produzione. |
@@ -27,6 +28,7 @@ Questa cartella è versionata (tranne l'analisi) e viene aggiornata a ogni inter
 | `node scripts/audit/check-uploads.mjs` | Controllo in sola lettura dei file caricati (tipi non ammessi, tipo dichiarato diverso dal contenuto, file troppo grandi). Usa `MONGODB_URI`. |
 | `mongosh "<URI>" --file scripts/migrations/001-email-blind-index.mongosh.js` | Migrazione 001 (`email_hash` dei soci), con `MIGRATION_ENV_FILE`. Di default in prova; scrive solo con `MIGRATION_APPLY=1`. Vedi la voce 11 del changelog. |
 | `npm run build` | Build di produzione in `.output/`; il `postbuild` (`scripts/build/package-build.mjs`) crea `build.zip` con `.output` e l'elenco completo delle dipendenze per il server (solo Windows, PowerShell). |
+| `npm run start:local` | Avvia sul PC la build di produzione su `http://localhost:3000`, con le variabili di `.env` (`node .output/server/index.mjs` da solo non parte per un import di `protobufjs`). Le email partono davvero. |
 
 ## Migrazioni
 
