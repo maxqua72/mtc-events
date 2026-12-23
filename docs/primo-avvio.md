@@ -392,7 +392,7 @@ Per un monitoraggio esterno (ad esempio un servizio di uptime) c'è `GET /api/he
 Note:
 
 - usa progetti Firebase separati per sviluppo e produzione;
-- in sviluppo il PWA plugin è disattivato (`pwa.disable: process.dev`), quindi l'esperienza da app installata va provata con `npm run build` seguito da `npm run preview`;
+- in sviluppo il PWA plugin è disattivato (`pwa.disable: process.dev`), quindi l'esperienza da app installata va provata con `npm run build` seguito da `npm run start:local`;
 - in 1.1.x le push ai soci non funzionavano (token registrati con l'email mascherata, ricerca su email cifrata): risolto nella 1.2.0.
 
 ### Come funzionano (1.2.0)
@@ -405,7 +405,7 @@ Note:
 
 ### Procedura di prova su telefono
 
-Va fatta con la **build di produzione** (in sviluppo la PWA è disattivata), ad esempio sul server di prova o con `npm run build` e `node .output/server/index.mjs` raggiungibile in HTTPS dal telefono.
+Va fatta con la **build di produzione** (in sviluppo la PWA è disattivata), ad esempio sul server di prova o con `npm run build` e `npm run start:local`, raggiungibile in HTTPS dal telefono. Attenzione: è la build di produzione, quindi le email partono davvero verso i destinatari reali.
 
 1. **Android (Chrome):** apri `/<slug>/installa`, installa l'app, aprila dall'icona, inserisci il codice socio con «Sei socio?», apri il profilo e tocca «Attiva notifiche» → consenti.
 2. **iPhone (Safari, iOS 16.4+):** apri `/<slug>/installa` e segui i passi (Condividi → Aggiungi alla schermata Home), apri l'app **dall'icona**, inserisci il codice, profilo → «Attiva notifiche» → Consenti.
