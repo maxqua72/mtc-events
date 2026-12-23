@@ -52,6 +52,7 @@ tests/
     crypto-utils.test.ts    cifratura, mascheramento, hash password (server/utils/crypto-utils.ts)
   app/
     api-auth-errors.test.ts gestione client dei 401/403 (app/utils/api-auth-errors.ts)
+    install-device.test.ts  dispositivo e browser per la pagina di installazione (app/utils/install-device.ts)
 ```
 
 I test in `tests/app/` coprono solo **funzioni pure** del client (niente componenti Vue né ambiente Nuxt): la logica da testare va messa in `app/utils/` e importata con un percorso relativo.
