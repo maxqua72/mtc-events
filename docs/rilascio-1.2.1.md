@@ -28,7 +28,7 @@ mv ~/mtc-events/build.zip ~/mtc-events/build-1.2.0.zip
 
 ## 2. Deploy
 
-1. **In locale**, dal commit con il tag `v1.2.1`: `npm ci`, `npm test`, `npm run build`. Annotare l'impronta: `(Get-FileHash build.zip -Algorithm SHA256).Hash`.
+1. **In locale**, dall'ultima versione di `release/1.2.1`: `npm ci`, `npm test`, `npm run build`. Annotare l'impronta: `(Get-FileHash build.zip -Algorithm SHA256).Hash`.
 2. **Caricamento:** `scp build.zip <utente>@<server>:~/mtc-events/build.zip`, poi sul server `sha256sum ~/mtc-events/build.zip` deve dare la stessa impronta (in minuscolo).
 3. **Deploy:** `bash <script di deploy> 2>&1 | tee ~/deploy-1.2.1.log`. I messaggi attesi e innocui sono quelli del punto 4 della guida 1.2.0.
 4. **Controllo:** `sudo pm2 list` (colonna `↺` ferma a 0), `sudo pm2 logs mtc-events --lines 30 --nostream` (nessun errore, nessuna riga `[CONFIG]`), `curl -s http://127.0.0.1:<porta>/api/health` → `{"ok":true}`.
@@ -62,4 +62,4 @@ I dati non vanno ripristinati. Se il sito dell'ASD punta già a `/<slug>/install
 
 ## 6. Rami git
 
-`feat/1.2.1-rilascio` in `release/1.2.1`, poi `release/1.2.1` in `main` con il tag `v1.2.1`. Lo sviluppo successivo riparte da `main` con un nuovo branch `release/<versione>`.
+`feat/1.2.1-rilascio` in `release/1.2.1` prima del deploy. Dopo i controlli del punto 3, `release/1.2.1` in `main` con il tag `v1.2.1`. Lo sviluppo successivo riparte da `main` con un nuovo branch `release/<versione>`.
