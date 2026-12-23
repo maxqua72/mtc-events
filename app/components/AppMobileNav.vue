@@ -31,7 +31,7 @@
       <span class="text-[9px] font-bold uppercase tracking-tighter">Soci</span>
     </NuxtLink>
 
-    <button v-if="showInstall" @click="pwaStore.installApp(asdSlug)"
+    <button v-if="pwaStore.canInstall && !isPWA()" @click="pwaStore.installApp()"
       class="flex flex-col items-center gap-1 text-chess-coral w-full">
       <div class="relative">
         <Icon name="fa6-solid:circle-down" size="20" class="text-xl group-active:scale-95 transition-transform" />
@@ -66,15 +66,6 @@ const { isPWA } = usePwaUtils()
 
 // Recuperiamo lo slug dalla rotta attuale
 const asdSlug = computed(() => route.params.asd_slug)
-
-// Su Android il tasto c'è anche senza la richiesta del browser: porta alle istruzioni di /installa
-// Solo dopo il montaggio: il server non conosce il dispositivo e disegna la barra senza tasto
-const mounted = ref(false)
-onMounted(() => { mounted.value = true })
-const showInstall = computed(() => {
-  if (!mounted.value || pwaStore.isAlreadyStandalone || isPWA()) return false
-  return pwaStore.canInstall || (pwaStore.platform === 'android' && !!asdSlug.value)
-})
 
 // Verifica Admin (Uniformata alla sidebar)
 const isAdmin = computed(() => {

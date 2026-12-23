@@ -4,7 +4,7 @@ import { defineStore } from 'pinia'
 export const usePwaStore = defineStore('pwa', {
   state: () => ({
     deferredPrompt: null,    // Richiesta di installazione di Android/PC (la salva app.vue)
-    showInstallGuidance: false, // Finestra per iOS nelle pagine senza ASD
+    showInstallGuidance: false, // Finestra con i passi per iOS
     platform: 'unknown',     // 'ios', 'android', 'desktop'
     isAlreadyStandalone: false
   }),
@@ -28,8 +28,8 @@ export const usePwaStore = defineStore('pwa', {
     },
 
     /**
-     * Mostra la richiesta del browser. Vale una volta sola: dopo l'uso va scartata anche se
-     * l'utente rifiuta, altrimenti il pulsante resterebbe visibile senza fare nulla.
+     * Pagina /installa: mostra la richiesta del browser. Vale una volta sola, quindi dopo l'uso
+     * si scarta anche se l'utente rifiuta: la pagina passa alle istruzioni.
      * @returns {Promise<'accepted'|'dismissed'|null>} null se la richiesta non è disponibile
      */
     async promptInstall() {
@@ -41,14 +41,17 @@ export const usePwaStore = defineStore('pwa', {
       return outcome
     },
 
-    /** Tasto "Installa": richiesta del browser se c'è, altrimenti la pagina con le istruzioni */
-    async installApp(slug) {
-      if (this.deferredPrompt) {
-        await this.promptInstall()
-      } else if (slug) {
-        await navigateTo(`/${slug}/installa`)
-      } else if (this.platform === 'ios') {
+    /** Tasto "Installa" della barra in basso */
+    async installApp() {
+      if (this.platform === 'ios') {
+        // Su iOS non c'è automatismo: finestra con i passi
         this.showInstallGuidance = true
+      } else if (this.deferredPrompt) {
+        this.deferredPrompt.prompt()
+        const { outcome } = await this.deferredPrompt.userChoice
+        if (outcome === 'accepted') {
+          this.deferredPrompt = null
+        }
       }
     }
   }

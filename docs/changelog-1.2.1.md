@@ -38,7 +38,7 @@ L'installazione non può partire da sola: i browser richiedono un tocco.
 **Altre modifiche**
 
 - **Manifest:** lo sceglie solo `app.vue`, uno per pagina: quello dell'ASD in tutte le pagine `/<slug>/...`, quello generico altrove. Prima le pagine dell'ASD ne avevano due e `/<slug>/join` solo quello generico. Il contenuto dei manifest non cambia.
-- **Pulsante «Installa» della barra in basso:** su iPhone apre `/<slug>/installa` al posto della finestra; su Android compare anche quando il browser non offre l'installazione, e porta alla stessa pagina. Se l'utente rifiuta la conferma, il pulsante non resta più inattivo. La finestra per iPhone rimane solo nelle pagine senza ASD.
+- **Pulsante «Installa» della barra in basso:** invariato rispetto alla 1.2.0. Il rilascio è in due tempi: prima la pagina, raggiungibile solo da chi ha il link, da provare su telefoni veri; in un rilascio successivo il pulsante la aprirà su iPhone e, su Android, quando il browser non offre l'installazione.
 - **Codice:** `app/utils/install-device.ts` (dispositivo e browser, con test), `app/composables/useAsdHead.js` (icone e titolo, prima nel layout), `app/stores/pwa.js`.
 
 **Compatibilità con i dati di produzione:** ✅ nessun effetto, nessuna migrazione. Le app già installate non cambiano.

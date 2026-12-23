@@ -425,7 +425,7 @@ Anche questa richiede la build di produzione, in HTTPS. Apri `/<slug>/installa` 
 3. **iPhone, Safari e Chrome:** i passi corrispondono alle voci che vedi; l'app installata ha nome e logo dell'ASD.
 4. **Link aperto da Instagram o Facebook:** invito ad aprire in Chrome o Safari; «Copia il link» funziona.
 5. **Computer:** il QR apre la stessa pagina sul telefono.
-6. In `/<slug>/events`, il pulsante «Installa» in basso: su iPhone apre la pagina.
+6. In `/<slug>/events`, il pulsante «Installa» in basso si comporta come nella 1.2.0: conferma del browser su Android, finestra con i passi su iPhone.
 
 ---
 
