@@ -4,6 +4,8 @@ Un paragrafo per ogni intervento chiuso: cosa cambia, impatto sugli utenti, **co
 
 ## Stato
 
+Versione **in produzione**, tag `v1.2.1`. Pagina di installazione provata su iPhone (Safari, iOS 26); la prova su Android è ancora da fare.
+
 | # | Intervento | Branch | Stato |
 |---|---|---|---|
 | — | Analisi della funzione Biblioteca | `feat/1.2.1-biblioteca-analisi` | ✅ in `release/1.2.1` |

@@ -40,7 +40,7 @@ Le migrazioni dei dati stanno in `scripts/migrations/`, numerate, e **non parton
 
 ## Branch
 
-- `main`: produzione (1.2.0, tag `v1.2.0`). Non si modifica direttamente: riceve la release conclusa e approvata.
-- `release/1.2.1`: integrazione della prossima versione.
-- `feat/1.2.1-<nome>`: un intervento, creato da `release/1.2.1` e unito dopo approvazione.
-- `hotfix/<versione>-<nome>`: correzioni urgenti da `main`, poi riportate in `release/1.2.1`.
+- `main`: produzione (1.2.1, tag `v1.2.1`). Non si modifica direttamente: riceve la release conclusa e approvata.
+- `release/<versione>`: integrazione della prossima versione, creato da `main`.
+- `feat/<versione>-<nome>`: un intervento, creato da `release/<versione>` e unito dopo approvazione.
+- `hotfix/<versione>-<nome>`: correzioni urgenti da `main`, poi riportate nel branch `release/<versione>` in corso.
