@@ -70,7 +70,6 @@ const asdStore = useAsdStore()
 const userStore = useUserStore()
 const pwaStore = usePwaStore()
 const route = useRoute()
-const currentSlug = computed(() => route.params.asd_slug)
 
 const asdInfo = computed(() => asdStore.info)
 
@@ -113,68 +112,8 @@ onMounted(() => {
   pwaStore.initPwaDetection()
 })
 
-// Calcoliamo dinamicamente i link per il manifest e l'icona
-const dynamicManifest = computed(() => {
-  return currentSlug.value ? `/api/pwa/${currentSlug.value}/manifest.json` : '/manifest.webmanifest' 
-})
-
-// Definiamo l'icona specifica per iOS (Apple Touch Icon)
-const appleIcon = computed(() => {
-  // 1. Priorità all'icona specifica 180x180
-  if (asdStore.info?.icon_180_url) return asdStore.info.icon_180_url
-  
-  // 2. Fallback sul logo principale
-  if (asdStore.info?.logo_url) return asdStore.info.logo_url
-  
-  // 3. Fallback estremo (file statico)
-  return '/pwa-192x192.png'
-})
-
-// Definiamo il colore del tema dinamico per la barra di stato del browser
-const themeColor = computed(() => asdStore.info?.theme_color || '#1a1a1a')
-
-// Calcoliamo l'URL dell'icona. 
-// Se l'ASD ha un logo lo usiamo, altrimenti usiamo la favicon di default.
-const faviconUrl = computed(() => {
-  return asdStore.info?.logo_url || '/favicon.ico'
-})
-
-useHead({
-  link: [
-    {
-      rel: 'manifest',
-      href: dynamicManifest,
-      tagPriority: 'high',
-      key: 'manifest'
-    },
-    // Per iOS, il logo deve essere indicato anche come apple-touch-icon
-    {
-      rel: 'apple-touch-icon',
-      href: appleIcon, // Il logo caricato su MongoDB
-      key: 'apple-icon'
-    },
-    {
-      rel: 'icon',
-      key: 'dynamic-favicon',
-      href: faviconUrl
-    }
-  ],
-  meta: [
-    { 
-      name: 'apple-mobile-web-app-title', 
-      content: computed(() => asdStore.info?.name || 'MTC Events'),
-      key: 'apple-title'
-    },
-    {
-      name: 'theme-color',
-      content: themeColor,
-      key: 'theme-color'
-    },
-    // Forza la visualizzazione corretta su iOS
-    { name: 'apple-mobile-web-app-capable', content: 'yes' },
-    { name: 'apple-mobile-web-app-status-bar-style', content: 'default' }
-  ]
-})
+// Icone, titolo e colore dell'app dell'ASD
+useAsdHead()
 </script>
 
 <style scoped>
